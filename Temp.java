@@ -37,6 +37,12 @@ Hyderabad, India \\
 \textit{[Institution Name]}\\
 Hyderabad, India \\
 23505A4406@institution.edu}
+\and
+\IEEEauthorblockN{P. Jayasri}
+\IEEEauthorblockA{\textit{Dept. of Computer Science \& Engg.} \\
+\textit{[Institution Name]}\\
+Hyderabad, India \\
+jayasri@institution.edu}
 }
 
 \maketitle
@@ -671,10 +677,9 @@ genuinely useful to the people who rely on them.
 \section*{Acknowledgment}
 % ─────────────────────────────────────────────────────────────────────────────
 
-The authors thank Mrs. P. Jayasri (Project Guide) for her guidance and
-encouragement throughout this work. They also acknowledge the faculty
-of the Department of Computer Science and Engineering for their
-constructive feedback during the development and review phases.
+The authors acknowledge the faculty of the Department of Computer Science
+and Engineering for their constructive feedback during the development
+and review phases of this work.
 
 % ─────────────────────────────────────────────────────────────────────────────
 \begin{thebibliography}{10}
