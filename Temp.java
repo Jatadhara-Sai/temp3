@@ -1,5 +1,5 @@
 \documentclass[conference]{IEEEtran}
-        \IEEEoverridecommandlockouts
+\IEEEoverridecommandlockouts
 \usepackage{cite}
 \usepackage{amsmath,amssymb,amsfonts}
 \usepackage{algorithmic}
@@ -15,634 +15,720 @@
 
 \begin{document}
 
-\title{SENTINEL AI: An Explainable AI Agent-Based Framework\\
-    for Real-Time Multi-Class Violence Detection\\
-    in Surveillance Videos}
+\title{An Explainable AI Agent-Based Framework for\\
+Real-Time Multi-Class Violence Detection\\
+in Surveillance Videos}
 
 \author{
 \IEEEauthorblockN{Md. Nayeemuddin}
 \IEEEauthorblockA{\textit{Dept. of Computer Science \& Engg.} \\
 \textit{[Institution Name]}\\
-        Hyderabad, India \\
-        22501A4439@institution.edu}
+Hyderabad, India \\
+22501A4439@institution.edu}
 \and
 \IEEEauthorblockN{P. Prabhas Reddy}
 \IEEEauthorblockA{\textit{Dept. of Computer Science \& Engg.} \\
 \textit{[Institution Name]}\\
-        Hyderabad, India \\
-        22501A4452@institution.edu}
+Hyderabad, India \\
+22501A4452@institution.edu}
 \and
 \IEEEauthorblockN{P. Ramya}
 \IEEEauthorblockA{\textit{Dept. of Computer Science \& Engg.} \\
 \textit{[Institution Name]}\\
-        Hyderabad, India \\
-        23505A4406@institution.edu}
+Hyderabad, India \\
+23505A4406@institution.edu}
 }
 
 \maketitle
 
+% ─────────────────────────────────────────────────────────────────────────────
 \begin{abstract}
-Violence detection in surveillance systems is crucial for improving public
-safety and enabling rapid emergency response. However, most existing deep
-learning approaches focus only on binary classification of violent versus
-non-violent activities, limiting their ability to recognize distinct types
-of anomalies and provide interpretable results. These systems often suffer
-from false alarms, limited contextual understanding, and poor
-generalization. To address these limitations, this paper presents
-\textit{SENTINEL AI}, an explainable AI agent-based framework for
-real-time multi-class violence detection in surveillance videos. The system
-integrates three AI components operating concurrently: YOLOv8n for
-human-centric frame filtering and person counting, a fine-tuned
-TimesFormer for spatiotemporal action recognition across 14 crime
-categories, and LLaMA 3.1~8B (served via Groq API) for generating concise
-natural-language security alerts. A multi-threaded Flask backend enables
-parallel processing across webcam, CCTV/RTSP, and uploaded video sources
-with a source-switching mechanism guaranteeing race-condition-free state
-transitions. Experimental results demonstrate 98.8\% test accuracy on
-fully unseen footage after a single fine-tuning epoch, a mean inference
-latency of 18.5~ms per sequence (54~FPS-equivalent), and near-perfect
-per-class recall across all high-priority threat categories. The
-natural-language explanation layer directly addresses the trust and
-transparency gap prevalent in prior surveillance AI systems.
-        \end{abstract}
+% ─────────────────────────────────────────────────────────────────────────────
+Violence detection in surveillance systems plays a critical role in
+improving public safety and enabling rapid emergency response. Most
+existing deep learning approaches, however, are limited to binary
+classification of violent versus non-violent activities, which reduces
+their ability to identify specific types of anomalies and offer
+interpretable outputs to operators. Such systems are also prone to false
+alarms, limited contextual understanding, and weak generalization across
+environments. This paper proposes an explainable AI agent-based framework
+for real-time multi-class violence detection in surveillance videos.
+The framework combines three AI components running in parallel:
+YOLOv8n for person detection and frame annotation, a fine-tuned
+TimesFormer model for spatiotemporal action recognition across 14 crime
+categories, and LLaMA 3.1~8B (accessed via Groq API) for generating
+concise, human-readable security alerts. A multi-threaded Python backend
+supports live input from webcams, IP cameras over RTSP, and pre-recorded
+video files, with a thread-safe source-switching mechanism to prevent
+race conditions. Experiments show 98.8\% test accuracy on completely
+unseen footage after a single fine-tuning epoch, a mean inference latency
+of 18.5~ms per sequence (54~FPS-equivalent), and near-perfect per-class
+recall across all high-priority crime categories. The natural-language
+explanation component directly addresses the transparency and trust gap
+that is common in existing surveillance AI systems.
+\end{abstract}
 
 \begin{IEEEkeywords}
-        violence detection, surveillance, multi-class classification, anomaly
-        detection, explainable AI, YOLOv8, TimesFormer, spatiotemporal features,
-        large language model, real-time processing, multi-threading
+violence detection, surveillance, multi-class classification, anomaly
+detection, explainable AI, YOLOv8, TimesFormer, spatiotemporal features,
+large language model, real-time processing, multi-threading
 \end{IEEEkeywords}
 
 % ─────────────────────────────────────────────────────────────────────────────
-        \section{Introduction}
+\section{Introduction}
 % ─────────────────────────────────────────────────────────────────────────────
 
-The proliferation of surveillance infrastructure in public spaces,
-        transportation hubs, and commercial premises has created an urgent demand
-for automated, intelligent monitoring systems capable of detecting criminal
-or hazardous activities without requiring continuous human attention.
-Traditional CCTV deployments rely entirely on human operators to review
-live feeds---a model that is both labor-intensive and error-prone,
-particularly in large-scale installations managing hundreds of simultaneous
-camera streams \cite{duja2024}.
+The growing deployment of surveillance cameras in public spaces,
+transportation hubs, and commercial areas has made automated monitoring
+an increasingly important research problem. In most real-world
+installations, human operators are still expected to watch multiple
+live feeds simultaneously, which is impractical and error-prone at scale.
+As the number of cameras grows, the limitations of manual monitoring
+become more obvious---important events can easily be missed, and response
+times suffer as a result \cite{duja2024}.
 
-Recent deep learning advances have enabled automated video understanding
-that can detect anomalous behavior; however, most deployed systems remain
-limited to \textit{binary} violence/non-violence classification~\cite{khan2025}.
-Such coarse categorization is insufficient for real operational contexts,
-where the appropriate emergency response differs fundamentally between, for
-example, a shoplifting incident and an active shooting scenario.
-Furthermore, when AI systems flag events without providing
-human-readable justification, security operators face a trust gap that
-reduces the practical utility of automation \cite{wang2025}.
+Deep learning has made significant progress in automated video
+understanding, and several systems have been developed specifically for
+detecting violence in surveillance footage. However, a major limitation
+of most current work is that it treats the problem as a binary
+classification task, simply deciding whether a scene is violent or
+non-violent~\cite{khan2025}. In practice, the type of incident matters
+a great deal. A robbery, an act of vandalism, and an explosion each call
+for very different responses from security teams. Coarse binary labels
+provide little actionable guidance, especially when decisions need to
+be made quickly.
 
-Several additional challenges persist in the literature. First, many
-frameworks are not integrated into deployable full-stack applications, and
-their real-time feasibility on live streams remains undemonstrated.
-        Second, multi-source input flexibility---switching seamlessly between
-webcam, IP cameras, and recorded footage---has not been addressed.
-Third, natural-language explainability, proven to improve operator
-response quality in other safety-critical domains, has not been applied to
-crime-type-aware surveillance AI.
+Another issue that receives less attention in the literature is
+\textit{explainability}. Even when a model correctly identifies a
+threat, security operators are often left without any explanation of why
+the alert was triggered or what they should do next. When AI systems act
+as black boxes, they tend to be distrusted and underutilized in
+operational settings \cite{wang2025}.
 
-This paper presents \textbf{SENTINEL AI}, a framework that addresses these
-limitations through four coordinated contributions:
-        \begin{itemize}
-  \item A fine-tuned TimesFormer model for 14-class action recognition spanning
-        a comprehensive range of criminal and hazardous event types.
-        \item Real-time YOLOv8n person detection providing spatial grounding and
-person-count context for each prediction cycle.
-  \item LLaMA 3.1~8B natural-language alert generation that transforms raw
-classification outputs into actionable, two-sentence security alerts,
-directly addressing the explainability gap.
-  \item A production-grade multi-threaded Flask backend supporting three live
-video source types with thread-safe source switching, continuous
-WebSocket video streaming, and severity-tiered visual overlays.
+There are also practical deployment challenges that existing research
+rarely addresses. Many proposed systems exist only as offline experiments
+and have not been demonstrated in real-time, multi-source settings. The
+ability to switch between webcam feeds, network-connected IP cameras, and
+uploaded video files in a single running system has not been well explored.
+
+This paper addresses these gaps by proposing a framework that brings
+together several components into one integrated, real-time system. The
+main contributions of this work are:
+
+\begin{itemize}
+  \item A fine-tuned TimesFormer video model that classifies surveillance
+        footage into 14 distinct crime and anomaly categories, going well
+        beyond the binary labels used in most prior work.
+
+  \item Integration of YOLOv8n for real-time person detection, which
+        annotates each frame with bounding boxes and provides a person
+        count used in the alert generation step.
+
+  \item A natural-language alert generation module using LLaMA 3.1~8B
+        that converts raw classification outputs into short, actionable
+        security messages, making the system understandable to
+        non-technical operators.
+
+  \item A multi-threaded Flask backend that supports three video input
+        types (webcam, CCTV/RTSP, uploaded files) with clean source
+        switching and continuous WebSocket video streaming to a
+        browser-based dashboard.
 \end{itemize}
 
-The remainder of this paper is organized as follows. Section~II reviews
-related literature. Section~III describes the system architecture.
-        Section~IV details the multi-threaded pipeline. Section~V presents the
-methodology. Section~VI reports experimental results. Section~VII discusses
-limitations and future directions. Section~VIII concludes.
+The rest of this paper is organized as follows. Section~II reviews related
+work. Section~III describes the overall system architecture. Section~IV
+explains the multi-threaded design in detail. Section~V covers the
+methodology for each AI component. Section~VI presents experimental
+results. Section~VII discusses limitations and future directions.
+Section~VIII concludes the paper.
 
-        % ─────────────────────────────────────────────────────────────────────────────
-        \section{Related Work}
+% ─────────────────────────────────────────────────────────────────────────────
+\section{Related Work}
 % ─────────────────────────────────────────────────────────────────────────────
 
-        \subsection{Deep Learning for Violence and Anomaly Detection}
+\subsection{Deep Learning Approaches to Violence Detection}
 
-Khan \textit{et al.}~\cite{khan2025} proposed a three-stage framework for
-industrial surveillance: a lightweight MobileNet-SSD CNN for person
-detection to filter irrelevant frames, a C3D network for spatiotemporal
-feature extraction over 50-frame clips, and a Softmax classifier for
-binary violent/non-violent categorization with real-time alerting. While
-accuracy improves over prior baselines, cross-dataset experiments show
-        degraded generalization, and the binary output limits operational
-actionability. The system produces false positives in occluded or crowded
-scenes and does not incorporate explainability components.
+Khan \textit{et al.}~\cite{khan2025} developed a three-stage pipeline for
+violence detection in industrial surveillance. In their approach, a
+MobileNet-SSD model first filters out frames that do not contain people.
+A C3D network then extracts spatiotemporal features from 50-frame
+sequences, and a Softmax classifier produces a binary violence label with
+real-time alerting. Their results improve on earlier baselines, but
+performance drops noticeably when the model is tested on datasets it was
+not trained on, which points to limited generalization. The binary output
+also means the system cannot distinguish between different types of
+incidents, and no explainability mechanism is included.
 
-        Shoaib \textit{et al.}~\cite{shoaib2023} introduced two keyframe selection
-strategies---DeepKeyFrm and AreaDiffKey---to reduce redundant computation.
-Classification used EvoKeyNet (CNN with evolutionary feature selection) and
-KFCRNet (CNN features fused with an ensemble of LSTM, Bi-LSTM, and GRU).
-Evaluation across five datasets demonstrated strong accuracy and AUC, but
-the approach requires careful threshold tuning and lacks explainable AI
-integration. Generalization to complex real-world dynamic environments
-remains challenging.
+Shoaib \textit{et al.}~\cite{shoaib2023} focused on reducing computational
+cost in violence detection by introducing two keyframe selection methods,
+called DeepKeyFrm and AreaDiffKey, to avoid processing redundant frames.
+They evaluated two classifiers: EvoKeyNet, which combines a CNN with
+evolutionary feature selection, and KFCRNet, which fuses CNN features with
+an ensemble of LSTM, Bi-LSTM, and GRU units. Testing across five datasets
+produced strong accuracy and AUC scores, though the method requires
+careful threshold tuning and does not generalize easily to highly dynamic
+scenes. Like other methods in this space, it lacks any component that
+explains predictions to human users.
 
-        \subsection{Benchmark Surveys}
+\subsection{Survey Perspectives on Anomaly Detection}
 
-Duja \textit{et al.}~\cite{duja2024} conducted a comprehensive review of
-deep learning anomaly detection in surveillance video, comparing
-reconstruction-based, prediction-based, and hybrid approaches across
-standard benchmarks. Persistent challenges identified include poor
-cross-dataset generalization, absence of large-scale realistic anomaly
-datasets, high computational cost, and lack of a standardized evaluation
-protocol. A complementary survey~\cite{survey2023} further highlights
-difficulty detecting rare or subtle anomalies and limited real-time
-deployment capability.
+Duja \textit{et al.}~\cite{duja2024} reviewed a broad range of deep
+learning approaches for anomaly detection in surveillance video,
+including reconstruction-based, prediction-based, and hybrid methods.
+They point out several recurring problems: poor cross-dataset
+generalization, a lack of large and realistic anomaly datasets,
+high computational cost, and the absence of agreed-upon evaluation
+standards. A separate machine learning survey~\cite{survey2023} echoes
+these findings and adds that rare or subtle anomalies are especially
+difficult to detect, and that real-time deployment remains a challenge
+for most proposed systems.
 
-        \subsection{Explainability in Video AI}
+\subsection{Explainability in Video-Based AI}
 
 Wang and Liu~\cite{wang2025} proposed STAA (Spatio-Temporal Attention
-        Attribution), an XAI method that extracts spatial and temporal importance
-directly from Transformer self-attention weights in a single forward pass
-        ($\approx$150~ms latency). While STAA provides meaningful visual
-explanations for model predictions, it is restricted to Transformer
-architectures and may not capture full causal feature importance due to
-attention noise. Crucially, STAA produces \textit{visual} explanations
-        (heatmaps), whereas operators in security contexts benefit more from
-\textit{natural-language} alerts that directly recommend actions.
+Attribution), an XAI technique designed for Transformer-based video
+models. STAA derives spatial and temporal importance scores directly
+from the model's self-attention weights in a single forward pass,
+achieving a latency of around 150~ms. The method produces visual
+explanations in the form of attention heatmaps overlaid on video frames.
+While useful, these visualizations are targeted at model developers or
+researchers rather than security operators who need to act quickly.
+In operational settings, a natural-language message that states the
+threat and recommends an action is generally more practical than an
+attention map.
 
-\subsection{Gap Summary}
+\subsection{Summary of Gaps}
 
-Across the surveyed literature, three consistent gaps emerge: (i)~binary
-classification limits actionable intelligence; (ii)~natural-language
-explainability for non-technical security operators is absent; and
-        (iii)~real-time multi-source integration in a single deployable framework
-has not been demonstrated. SENTINEL AI addresses all three gaps
-simultaneously.
+Looking across these works, three gaps stand out clearly.
+First, almost all systems produce only binary outputs, which limits
+how useful they are in real deployments where the type of incident
+determines the response.
+Second, natural-language explainability aimed at non-technical
+end users is essentially absent from the literature.
+Third, no existing work demonstrates a live, multi-source system that
+handles webcam, IP camera, and file-based input within a single,
+production-ready application.
+The framework proposed in this paper is designed to address all three
+of these shortcomings.
 
 % ─────────────────────────────────────────────────────────────────────────────
-        \section{System Architecture}
+\section{System Architecture}
 % ─────────────────────────────────────────────────────────────────────────────
 
-        \subsection{Overview}
+\subsection{Overview}
 
-SENTINEL AI is a full-stack, multi-threaded surveillance intelligence
-platform. The backend is a Python Flask application extended with
-WebSocket support via Flask-Sock. Three AI models operate concurrently on
-a shared frame buffer, coordinated through Python threading primitives.
-Their merged output is served to a browser-based real-time dashboard
-over HTTP polling and WebSocket streaming, as shown in
-Fig.~\ref{fig:architecture}.
+The proposed system is a full-stack, multi-threaded web application built
+on a Python Flask backend. WebSocket support is provided via the
+Flask-Sock library, which allows the server to push annotated video frames
+continuously to the browser without the overhead of repeated HTTP requests.
+Three AI models run concurrently in separate threads and share a common
+frame buffer. Their combined outputs are merged into a single result
+dictionary that the frontend polls via a REST endpoint, while the video
+stream is delivered over a persistent WebSocket connection.
+Fig.~\ref{fig:architecture} illustrates the overall data flow.
 
-        \begin{figure}[htbp]
-        \centering
+\begin{figure}[htbp]
+\centering
 \includegraphics[width=\columnwidth]{fig_architecture.png}
-        \caption{SENTINEL AI system architecture. Video from three source adapters
-    feeds a shared prediction buffer. YOLOv8n, TimesFormer, and LLaMA operate
-    concurrently as separate threads. Annotated frames are streamed to the
-    browser over WebSocket while detection results are polled via HTTP.}
+\caption{Overall system architecture. Video from one of three source
+adapters is written into a shared frame buffer. YOLOv8n, TimesFormer,
+and LLaMA run concurrently as background threads. The annotated video
+stream is pushed to the browser over WebSocket, while classification
+results are retrieved through a REST polling endpoint.}
 \label{fig:architecture}
 \end{figure}
 
 \subsection{Video Input Sources}
 
-Three source adapters populate the shared frame buffer:
+The system accepts video from three different input types, each handled
+by a dedicated capture adapter.
 
-        \textbf{Webcam.} OpenCV \texttt{VideoCapture(0)} opens the locally
-connected camera. Buffer size is set to~1 to always retrieve the most
-recent frame and avoid latency accumulation. The stream runs at
-640$\times$480 pixels at up to 30~FPS.
+\textbf{Webcam.} The local camera is opened using OpenCV's
+\texttt{VideoCapture(0)}. The internal frame buffer size is set to~1
+to ensure the system always processes the most recent frame rather than
+accumulating stale frames. The capture runs at 640$\times$480 pixels at
+up to 30~FPS.
 
-\textbf{CCTV/RTSP.} IP camera connectivity is implemented through an
-FFmpeg subprocess rather than OpenCV's native RTSP reader, which is
-unreliable with special characters in credentials and non-standard RTSP
-stacks. FFmpeg is launched with TCP transport (\texttt{-rtsp\_transport
-    tcp}) and instructed to decode and scale frames to 640$\times$480, emitting
-raw BGR24 pixels to its stdout pipe. The Python
-\texttt{ffmpeg\_capture\_thread} reads exactly $640 \times 480 \times 3 =
-        921{,}600$~bytes per frame, converts the byte buffer to a NumPy array, and
-reshapes it into an OpenCV-compatible frame matrix. Credentials are masked
-with asterisks before any logging operation.
+\textbf{CCTV / IP Camera (RTSP).} Rather than relying on OpenCV's
+built-in RTSP reader, which tends to fail with non-standard camera
+firmware or when passwords contain special characters, the system uses
+FFmpeg as an external subprocess. FFmpeg is launched with TCP transport
+(\texttt{-rtsp\_transport tcp}), which is more reliable than the default
+UDP on typical network setups. The decoded frames are written as raw
+BGR24 pixels to FFmpeg's standard output pipe, and a dedicated Python
+thread reads exactly $640 \times 480 \times 3 = 921{,}600$~bytes per
+frame, converts the byte buffer to a NumPy array, and reshapes it into
+a standard OpenCV-compatible frame. Any camera credentials are masked
+in log output before they are written.
 
-        \textbf{Uploaded Video.} An MP4 (or compatible) file is saved and decoded
-by a background thread using \texttt{cv2.VideoCapture}. All frames are
-loaded into a \texttt{video\_frames} list for loop playback. For very long
-videos ($>$3000 frames), alternate frames are skipped to halve memory
-usage while preserving playback speed.
+\textbf{Uploaded Video.} An uploaded MP4 (or similar) file is saved to
+disk and decoded by a background thread using \texttt{cv2.VideoCapture}.
+All frames are loaded into memory for loop playback. For longer videos
+(over 3000 frames), every other frame is skipped to keep memory usage
+manageable while maintaining the correct playback speed.
 
 \subsection{Frontend Dashboard}
 
-The browser-based dashboard (Fig.~\ref{fig:dashboard}) is served as a
-single \texttt{index.html} file by the Flask application. It displays the
-live annotated video stream, current activity label with confidence score,
-        person count, severity indicator, LLM-generated alert text, and a
-time-stamped event log. Severity is communicated through color-coded visual
-overlays: red for DANGER, orange for WARN, and green for NORMAL.
+The browser-based interface is served as a single HTML file by Flask.
+It displays the live annotated video stream alongside the current
+activity label, confidence score, person count, severity level,
+LLM-generated alert text, and a timestamped event log. Severity is
+communicated visually through color-coded overlays composited directly
+onto each video frame: a red banner for high-danger events,
+an orange banner for warning-level events, and a green label for normal
+scenes. Fig.~\ref{fig:dashboard} shows the dashboard layout.
 
 \begin{figure}[htbp]
-        \centering
+\centering
 \includegraphics[width=\columnwidth]{fig_dashboard.png}
-        \caption{SENTINEL AI browser dashboard showing the live annotated video
-    pane (left), real-time detection results panel with confidence meter and
-    LLM alert text (right), and the event log timeline (bottom).}
+\caption{Browser dashboard showing the annotated live video pane (left),
+real-time detection results with confidence meter and LLM alert text
+(right), and the event timeline log (bottom).}
 \label{fig:dashboard}
 \end{figure}
 
 % ─────────────────────────────────────────────────────────────────────────────
-        \section{Multi-Threaded Pipeline}
+\section{Multi-Threaded Pipeline}
 % ─────────────────────────────────────────────────────────────────────────────
 
-        \subsection{Thread Responsibilities}
+\subsection{Thread Design}
 
-The backend runs five concurrent threads coordinated through eight named
-\texttt{threading.Lock} objects and a \texttt{threading.Event}
-(\texttt{stop\_event}). Table~\ref{tab:threads} summarizes each thread's
-role and timing.
+The backend runs five concurrent threads. Each thread has a single,
+well-defined responsibility, and all shared state is protected through
+eight named \texttt{threading.Lock} objects. A \texttt{threading.Event}
+object called \texttt{stop\_event} acts as a global pause signal that any
+thread can check before proceeding with its next cycle.
+Table~\ref{tab:threads} summarizes each thread's role and timing.
 
 \begin{table}[htbp]
-        \caption{Concurrent Thread Responsibilities and Timing}
+\caption{Concurrent Thread Responsibilities and Timing}
 \label{tab:threads}
 \centering
 \renewcommand{\arraystretch}{1.25}
-        \begin{tabular}{|p{2.0cm}|p{1.4cm}|p{4.0cm}|}
-        \hline
+\begin{tabular}{|p{2.0cm}|p{1.3cm}|p{4.1cm}|}
+\hline
 \textbf{Thread} & \textbf{Interval} & \textbf{Responsibility} \\
-        \hline
+\hline
 \texttt{capture\_thread} & Continuous &
-Reads webcam frames via OpenCV; writes to \texttt{raw\_frame} and
-\texttt{pred\_buf} (capped at 96 frames). \\
-        \hline
+Reads webcam frames via OpenCV; stores the latest frame in
+\texttt{raw\_frame} and appends to \texttt{pred\_buf} (capped at
+96 frames). \\
+\hline
 \texttt{ffmpeg\_capture} & Continuous &
-Reads raw BGR bytes from FFmpeg stdout for RTSP sources; reconstructs
-NumPy frames. \\
-        \hline
+Reads raw BGR bytes from FFmpeg's stdout for RTSP sources and
+reconstructs them into OpenCV-compatible NumPy frames. \\
+\hline
 \texttt{yolo\_thread} & 250~ms &
-Runs YOLOv8n on the latest frame; draws person bounding boxes and
-severity-coded activity overlay; writes to \texttt{ann\_frame}. \\
-        \hline
+Runs YOLOv8n on the current frame; draws person bounding boxes and
+overlays the latest activity label with severity color coding;
+writes the result to \texttt{ann\_frame}. \\
+\hline
 \texttt{predict\_thread} & 5~s &
-Samples 16 frames from \texttt{pred\_buf}; runs TimesFormer inference;
-updates \texttt{latest\_result}; triggers LLM on label change. \\
-        \hline
+Samples 16 frames from \texttt{pred\_buf}; runs TimesFormer
+inference; updates the shared result dictionary; triggers
+LLM alert generation when the predicted label changes. \\
+\hline
 \texttt{video\_ws} & 25~FPS target &
-JPEG-encodes and Base64-transmits \texttt{ann\_frame} to the browser over
-WebSocket; paces to target FPS. \\
-        \hline
+JPEG-encodes and Base64-transmits the annotated frame to the
+browser over WebSocket, paced to hit the target frame rate. \\
+\hline
 \end{tabular}
 \end{table}
 
-\subsection{Thread Safety and Source Switching}
+\subsection{Source Switching and Thread Safety}
 
-Race conditions on shared state (raw frame, annotated frame, prediction
-        buffer, capture handle, video index, FFmpeg process, source identifier)
-are prevented through dedicated locks. When the user switches sources or
-issues a stop command, the \texttt{\_hard\_stop()} procedure is called
-inside a master \texttt{switch\_lock}:
+When the user switches to a different video source or clicks stop, a
+function called \texttt{\_hard\_stop()} is executed inside a master lock.
+The procedure works as follows:
 
-        \begin{enumerate}
-  \item \texttt{stop\_event.set()} pauses all processing threads.
-        \item \texttt{source\_id} is atomically incremented, causing all active
-WebSocket sender threads to exit their loops immediately.
-        \item The OpenCV capture is released; the FFmpeg subprocess is
-        \texttt{SIGKILL}ed and reaped.
+\begin{enumerate}
+  \item \texttt{stop\_event.set()} signals all processing threads to
+        pause at the top of their next loop iteration.
+
+  \item A \texttt{source\_id} counter is incremented atomically. Any
+        WebSocket sender thread that was started for the previous source
+        holds a copy of the old ID; when it notices the mismatch, it
+        exits its loop immediately.
+
+  \item The OpenCV capture object is released. If an FFmpeg subprocess is
+        running for a CCTV stream, it is killed and reaped.
+
   \item All shared frame buffers and the prediction buffer are cleared.
-  \item A 100~ms sleep allows WebSocket threads to observe the new
-        \texttt{source\_id} before \texttt{stop\_event.clear()} re-arms
-processing threads for the incoming source.
+
+  \item After a brief 100~ms sleep---enough time for WebSocket threads
+        to observe the updated source ID---\texttt{stop\_event.clear()}
+        re-arms the processing threads for the new source.
 \end{enumerate}
 
-All background threads are started with \texttt{daemon=True}, ensuring
-they are automatically terminated when the Flask server process exits,
-preventing zombie threads on graceful shutdown.
+All background threads are launched with \texttt{daemon=True}. This
+means they are automatically terminated whenever the Flask server process
+exits, so the application shuts down cleanly without waiting for infinite
+loops to finish on their own.
 
-        % ─────────────────────────────────────────────────────────────────────────────
-        \section{Methodology}
+% ─────────────────────────────────────────────────────────────────────────────
+\section{Methodology}
 % ─────────────────────────────────────────────────────────────────────────────
 
-        \subsection{Person Detection: YOLOv8n}
+\subsection{Person Detection Using YOLOv8n}
 
-YOLOv8 Nano~\cite{jocher2023} is used for real-time person detection. The
-nano variant is selected to balance detection accuracy with inference
-speed, maintaining the 250~ms YOLO cycle alongside concurrent TimesFormer
-inference. The model uses its pre-trained COCO weights without further
-fine-tuning. Inference runs at a reduced input resolution of
-$320\times320$ pixels to minimize latency. COCO class~0 (person)
-detections are extracted; green bounding boxes and person labels are drawn
-on the annotated frame, and the detected count $N_p$ is stored for
-inclusion in the LLM prompt. Severity-coded banner overlays are also
-composited at this stage:
+Person detection is handled by YOLOv8 Nano~\cite{jocher2023}, which was
+chosen because it strikes a reasonable balance between accuracy and speed.
+The model runs on its original COCO pre-trained weights without any
+further fine-tuning, since person detection on surveillance-style footage
+is well within the training distribution. Inference uses a reduced input
+resolution of $320\times320$ pixels to keep the 250~ms cycle time
+achievable alongside the concurrent TimesFormer thread. Only detections
+belonging to COCO class~0 (person) are kept; green bounding boxes and a
+person count $N_p$ are added to the frame. The count is also passed to
+the LLM prompt so that the generated alert can mention how many people are
+involved. Severity-coded visual overlays are composited at this stage:
 
-        \begin{equation}
+\begin{equation}
 \text{overlay}(f) =
-        \begin{cases}
+\begin{cases}
 \text{red banner} & \text{if severity} = \textsc{Danger} \\
-        \text{orange banner} & \text{if severity} = \textsc{Warn} \\
-        \text{green label} & \text{if severity} = \textsc{Normal}
+\text{orange banner} & \text{if severity} = \textsc{Warn} \\
+\text{green text} & \text{if severity} = \textsc{Normal}
 \end{cases}
 \end{equation}
 
-\subsection{Action Recognition: TimesFormer}
+\subsection{Multi-Class Action Recognition Using TimesFormer}
 
-TimesFormer (Time-Space Transformer)~\cite{bertasius2021} applies divided
-space-time self-attention over a sequence of image patch tokens, enabling
-the model to capture both local appearance and long-range temporal
-dynamics. We use the base variant pre-trained on Kinetics-400
-        (\texttt{facebook/timesformer-base-finetuned-k400}) as backbone, replacing
-its original 400-class head with a linear layer:
-        \begin{equation}
+For temporal action understanding, the framework uses
+TimesFormer~\cite{bertasius2021}, a video Transformer that applies
+separate attention operations over spatial patches and temporal positions.
+This divided space-time attention design allows the model to capture both
+fine-grained appearance details and longer-range motion patterns across
+a sequence of frames.
+
+The backbone is the publicly available pre-trained checkpoint
+\texttt{facebook/timesformer-base-finetuned-k400}, which was originally
+trained on Kinetics-400. The final 400-class classification head is
+replaced with a linear layer that maps the 768-dimensional CLS token
+embedding to 14 output scores:
+
+\begin{equation}
 \hat{\mathbf{y}} = \mathbf{W}\,\mathbf{h}_\text{CLS} + \mathbf{b},
-        \quad \mathbf{W} \in \mathbb{R}^{14 \times 768},
-        \end{equation}
-where $\mathbf{h}_\text{CLS} \in \mathbb{R}^{768}$ is the CLS-token
-embedding output by the final Transformer encoder block.
+\quad \mathbf{W} \in \mathbb{R}^{14 \times 768}.
+\end{equation}
 
-        Fine-tuning is performed on a curated dataset covering the 14 target
-categories listed in Table~\ref{tab:labels}, using
-\texttt{strict=False} weight loading to accommodate the replaced
-classification head.
+The model is fine-tuned on a dataset covering the 14 categories listed
+in Table~\ref{tab:labels}. Weight loading uses \texttt{strict=False}
+to accommodate the replaced head without errors. During inference,
+16 frames are sampled at uniform temporal stride from the available buffer:
 
-        \begin{table}[htbp]
-        \caption{14-Class Label Set and Severity Classification}
+\begin{equation}
+\text{step} = \lfloor |\mathcal{B}| / 16 \rfloor, \quad
+\mathcal{S} = \{ f_{\,k \cdot \text{step}} \}_{k=0}^{15},
+\end{equation}
+
+where $|\mathcal{B}|$ is the current buffer size. Each sampled frame is
+converted from BGR to RGB, resized to $224\times224$, and normalized into
+a PyTorch tensor, producing an input of shape $[1,\;16,\;3,\;224,\;224]$.
+The predicted class and confidence score are:
+
+\begin{equation}
+\hat{c} = \arg\max_j\; p_j, \quad
+\hat{p} = \max_j\; \text{softmax}(\hat{\mathbf{y}})_j.
+\end{equation}
+
+Inference is wrapped in \texttt{torch.no\_grad()} to suppress gradient
+computation, which roughly doubles throughput and reduces memory usage
+compared to running in training mode.
+
+\begin{table}[htbp]
+\caption{14-Class Label Set and Severity Tiers}
 \label{tab:labels}
 \centering
 \renewcommand{\arraystretch}{1.2}
-        \begin{tabular}{|l|l|}
-        \hline
-\textbf{Severity} & \textbf{Categories} \\
-        \hline
+\begin{tabular}{|l|l|}
+\hline
+\textbf{Severity Tier} & \textbf{Categories} \\
+\hline
 \textsc{Danger} & Abuse, Assault, Explosion, Fighting, \\
-        & Shooting, Arson, Robbery \\
-        \hline
+                & Shooting, Arson, Robbery \\
+\hline
 \textsc{Warn}   & Arrest, Burglary, RoadAccidents, \\
-        & Shoplifting, Stealing, Vandalism \\
-        \hline
+                & Shoplifting, Stealing, Vandalism \\
+\hline
 \textsc{Normal} & NonViolence \\
-        \hline
+\hline
 \end{tabular}
 \end{table}
 
-        During inference, the \texttt{predict\_thread} samples $N = 16$ frames at
-uniform temporal stride from the prediction buffer:
-        \begin{equation}
-\text{step} = \lfloor |\mathcal{B}| / N \rfloor, \quad
-\mathcal{S} = \{ f_{\,k \cdot \text{step}} \}_{k=0}^{N-1},
-        \end{equation}
-where $|\mathcal{B}|$ is the current buffer size. Each sampled frame is
-converted from BGR to RGB, resized to $224\times224$, and normalized to a
-        PyTorch tensor, yielding an input tensor of shape $[1,\;16,\;3,\;224,\;224]$.
-The predicted label and confidence are:
-        \begin{equation}
-\hat{c} = \arg\max_j\,p_j, \quad
-\hat{p} = \max_j\,\text{softmax}(\hat{\mathbf{y}})_j.
-\end{equation}
-Inference uses \texttt{torch.no\_grad()} to suppress gradient
-computation, reducing memory usage and approximately doubling throughput.
+\subsection{Natural-Language Alert Generation Using an LLM}
 
-\subsection{Explainability: LLaMA 3.1 via Groq API}
+To make the system useful to security personnel who may not have a
+technical background, the framework includes an alert generation step
+powered by LLaMA 3.1~8B~\cite{meta2024} through the Groq inference API.
+Rather than simply displaying a label and a confidence score, the system
+produces a short natural-language message that states what was detected
+and what action should be taken.
 
-To bridge the gap between raw classification outputs and actionable
-        operator guidance, SENTINEL AI integrates LLaMA 3.1~8B~\cite{meta2024}
-served through the Groq inference API. The LLM is invoked
-\textit{exclusively when the predicted label changes} between consecutive
-        inference cycles, avoiding redundant API calls. The prompt supplies the
-model with four inputs:
-        \begin{itemize}
-  \item Detected activity type $\hat{c}$
-  \item Person count $N_p$ from the YOLO thread
-  \item Confidence score $\hat{p}$
-  \item Severity tier (CRITICAL THREAT / WARNING)
-\end{itemize}
-A system instruction constrains the response to two sentences maximum,
-beginning with severity level and ending with a recommended action. The
-temperature is set to $0.2$ for high-fidelity, low-variance outputs.
-For \textit{NonViolence} predictions, a static confirmation message is
-substituted without an API call, eliminating latency and cost for the
-majority of frames in low-risk environments.
+The LLM is called only when the predicted activity label changes between
+inference cycles, which avoids unnecessary API calls during periods of
+stable activity. The prompt supplies four pieces of information: the
+detected activity type~$\hat{c}$, the person count~$N_p$, the confidence
+score~$\hat{p}$, and a severity label (either ``CRITICAL THREAT'' or
+``WARNING''). A system instruction limits the response to two sentences,
+requires it to start with the severity level, and asks for a specific
+recommended action. The generation temperature is set to $0.2$ to keep
+outputs focused and consistent. When the predicted class is NonViolence,
+a fixed static message is used instead of calling the API, which avoids
+latency and cost during the majority of normal-activity frames.
 
-        % ─────────────────────────────────────────────────────────────────────────────
-        \section{Experimental Results}
+% ─────────────────────────────────────────────────────────────────────────────
+\section{Experimental Results}
 % ─────────────────────────────────────────────────────────────────────────────
 
-        \subsection{Classification Performance}
+\subsection{Classification Performance}
 
-The fine-tuned TimesFormer was evaluated on a fully held-out test set
-comprising videos with zero overlap with the training split.
-        Fig.~\ref{fig:confusion} presents both raw-count and row-normalized
+The fine-tuned TimesFormer was evaluated on a held-out test set containing
+videos that were not present in the training or validation splits.
+Fig.~\ref{fig:confusion} shows both the raw-count and row-normalized
 confusion matrices across all 14 classes.
 
 \begin{figure}[htbp]
-        \centering
+\centering
 \includegraphics[width=\columnwidth]{fig2_confusion_matrix.png}
-        \caption{TimesFormer 14-class confusion matrices (raw counts, left; row
-    normalized, right). Perfect recall (1.00) is achieved on 12 of 14
-    classes. Minor confusion occurs between Abuse/RoadAccidents (0.05) and
-    NonViolence/Fighting (0.05). No DANGER class is misclassified as
-            NonViolence.}
+\caption{Confusion matrices for the 14-class TimesFormer model (raw counts
+on the left, row-normalized on the right). The model achieves perfect
+recall on 12 of the 14 classes. Minor confusion is observed between
+Abuse and RoadAccidents (5\%) and between NonViolence and Fighting (5\%).
+Importantly, no Danger-tier class is misclassified as NonViolence.}
 \label{fig:confusion}
 \end{figure}
 
-The model achieves perfect per-class recall on 12 of 14 categories,
-including all seven DANGER-tier events. The two non-perfect classes
-        (Abuse, recall~=~0.95; NonViolence, recall~=~0.95) exhibit minor
-confusion attributable to similar gross-motion statistics. Crucially,
-no DANGER event is misclassified as NonViolence---an essential safety
-property for operational deployment.
+The model achieves a recall of 1.00 on 12 of the 14 categories,
+including every class in the Danger tier. The two classes with slightly
+lower recall---Abuse (0.95) and NonViolence (0.95)---both involve subtle
+or ambiguous motion patterns that can be confused with each other under
+certain conditions. The key safety property holds: no Danger-class
+event is misclassified as NonViolence in the test set.
 
-        \subsection{Generalization Analysis}
+\subsection{Generalization}
 
-Fig.~\ref{fig:gengap} compares training, validation, and true test
-accuracy, the latter evaluated on a video-level holdout set with no
-overlap with training data.
+Fig.~\ref{fig:gengap} compares training accuracy, validation accuracy,
+and true test accuracy. The test set is a video-level holdout with no
+overlap with any training data.
 
-        \begin{figure}[htbp]
-        \centering
+\begin{figure}[htbp]
+\centering
 \includegraphics[width=\columnwidth]{fig4_generalization_gap.png}
-        \caption{Generalization analysis: training accuracy 97.7\%, validation
-    accuracy 98.6\%, and true test accuracy 98.8\% (hatched bar, unseen
-    video-level holdout). The minimal generalization gap confirms absence of
-    overfitting after Epoch~1.}
+\caption{Training accuracy (97.7\%), validation accuracy (98.6\%), and
+test accuracy on completely unseen videos (98.8\%, hatched bar). The
+negligible gap between validation and test accuracy indicates that the
+model generalizes well without overfitting.}
 \label{fig:gengap}
 \end{figure}
 
-Training accuracy is 97.7\%, validation accuracy is 98.6\%, and test
-accuracy on fully unseen footage reaches 98.8\% after a single fine-tuning
-epoch. The small positive gap between validation and test accuracy
-indicates that Kinetics-400 pre-trained representations transfer
-effectively to the surveillance crime domain without requiring
-data-intensive training.
+After just one fine-tuning epoch, training accuracy reaches 97.7\%,
+validation accuracy is 98.6\%, and test accuracy on fully unseen footage
+is 98.8\%. The fact that test accuracy is actually marginally higher than
+validation accuracy suggests that the Kinetics-400 pre-training provides
+a strong and broadly transferable feature base for this task, and that
+the model has not overfit to the fine-tuning data.
 
-        \subsection{Inference Latency}
+\subsection{Inference Latency}
 
 Fig.~\ref{fig:latency} shows the per-sequence latency distribution and
-steady-state stability profile with warmup excluded.
+a stability trace measured over 270 consecutive inferences with the
+warmup period excluded.
 
-        \begin{figure}[htbp]
-        \centering
+\begin{figure}[htbp]
+\centering
 \includegraphics[width=\columnwidth]{fig5_inference_latency_fixed.png}
-        \caption{TimesFormer inference latency: mean 18.5~ms/sequence, P95 =
-        19.9~ms, FPS-equivalent 54.0 (left: distribution; right: steady-state
-    stability over 270 sequential inferences). Occasional spikes remain below
-    25~ms.}
+\caption{TimesFormer inference latency distribution (left) and steady-state
+stability trace over 270 sequences (right). Mean latency is 18.5~ms,
+P95 is 19.9~ms, and the throughput-equivalent is 54~FPS. Occasional
+spikes stay below 25~ms.}
 \label{fig:latency}
 \end{figure}
 
-Mean latency is 18.5~ms per 16-frame sequence (P95 = 19.9~ms), yielding a
-throughput-equivalent of 54~FPS. The stability plot confirms consistent
-latency across 270 sequential inferences with only brief spikes below
-25~ms. Combined with the 5-second prediction cycle in the deployed system,
-        this confirms that the prediction thread introduces negligible impact on
-the 25~FPS video stream delivered to the browser.
+The mean inference time is 18.5~ms per 16-frame sequence, with a P95 of
+19.9~ms, corresponding to a throughput equivalent of 54~FPS. The
+stability trace shows consistent latency across all 270 inferences, with
+only brief and infrequent spikes that remain under 25~ms. Since the
+predict thread runs on a 5-second cycle, even on slower hardware this
+leaves the video streaming thread entirely unaffected.
 
-\subsection{Summary of Metrics}
+\subsection{Performance Summary}
 
-Table~\ref{tab:summary} consolidates the key performance metrics.
+Table~\ref{tab:summary} brings together the key metrics from these
+experiments.
 
 \begin{table}[htbp]
-        \caption{SENTINEL AI Performance Summary}
+\caption{Performance Metrics Summary}
 \label{tab:summary}
 \centering
 \renewcommand{\arraystretch}{1.2}
-        \begin{tabular}{|l|c|l|}
-        \hline
+\begin{tabular}{|l|c|l|}
+\hline
 \textbf{Metric} & \textbf{Value} & \textbf{Notes} \\
-        \hline
-Train Accuracy (Epoch 1)  & 97.7\%  & Single epoch fine-tuning \\
-Validation Accuracy       & 98.6\%  & Seen video split \\
-Test Accuracy (Unseen)    & \textbf{98.8\%}  & No train/test overlap \\
-Mean Inference Latency    & 18.5~ms & Per 16-frame sequence \\
-P95 Latency               & 19.9~ms & Warmup excluded \\
-FPS-Equivalent            & 54.0    & Based on mean latency \\
-Perfect-Recall Classes    & 12~/~14 & Incl. all 7 DANGER classes \\
-Classification Head       & 14-class & Linear on CLS token \\
-        \hline
+\hline
+Train Accuracy (Epoch 1) & 97.7\%          & Single epoch fine-tuning \\
+Validation Accuracy      & 98.6\%          & Seen video split \\
+Test Accuracy (Unseen)   & \textbf{98.8\%} & No train/test overlap \\
+Mean Inference Latency   & 18.5~ms         & Per 16-frame sequence \\
+P95 Latency              & 19.9~ms         & Warmup excluded \\
+FPS-Equivalent           & 54.0            & Based on mean latency \\
+Perfect-Recall Classes   & 12~/~14         & Includes all 7 Danger classes \\
+Classification Head      & 14-class        & Linear layer on CLS token \\
+\hline
 \end{tabular}
 \end{table}
 
 % ─────────────────────────────────────────────────────────────────────────────
-        \section{Discussion}
+\section{Discussion}
 % ─────────────────────────────────────────────────────────────────────────────
 
-        \subsection{Strengths}
+\subsection{Strengths}
 
-SENTINEL AI demonstrates several advantages over prior work. The 98.8\%
-test accuracy on completely unseen footage after a single training epoch
-demonstrates that TimesFormer's pre-trained spatiotemporal representations
-transfer efficiently to the crime recognition domain, substantially
-reducing training data and compute requirements. The 18.5~ms mean latency
-far exceeds real-time requirements, leaving headroom for multi-camera
-scaling. No DANGER-class event is misclassified as NonViolence in the
-        entire test set---a critical safety property that binary-only systems
-cannot offer by design. The natural-language explanation layer provides
-an operator-facing narrative that binary alert systems structurally
-cannot, improving operator trust and response time. The FFmpeg-based RTSP
-integration demonstrates robust IP camera connectivity that handles
-credential-embedded URLs and non-standard RTSP implementations where
-OpenCV's native reader fails.
+One of the more encouraging findings is how well the model generalizes
+after only a single fine-tuning epoch. Achieving 98.8\% on completely
+unseen videos suggests that the spatiotemporal representations learned
+from Kinetics-400 transfer well to surveillance footage, meaning the
+approach does not require large amounts of domain-specific training data
+to perform reliably. The 18.5~ms mean latency is well within real-time
+requirements and leaves room for scaling to multiple concurrent cameras.
 
-        \subsection{Limitations}
+The most operationally significant result is that no Danger-class event
+is misclassified as NonViolence in any of the test sequences. This is
+a basic safety requirement for any system that might be used in a real
+security context---missing a genuine threat is generally more costly
+than a false alarm. Binary systems cannot provide this kind of
+per-class safety guarantee.
 
-Fine-tuning was performed for a single epoch on a controlled dataset;
-additional epochs and data augmentation would likely improve the two
-non-perfect recall classes. The LLM explanation introduces external API
-latency (typically 200--500~ms per call) not reflected in the 18.5~ms
-inference benchmark; a locally hosted quantized model would eliminate
-this. The current RTSP URL format targets Dahua cameras and may require
-adaptation for other manufacturers. Edge-case conditions such as extreme
-occlusion, very low lighting, and fisheye-lens distortion were not
-systematically evaluated.
+The natural-language alert component fills a gap that purely
+classification-based systems cannot address. Telling an operator
+``\textsc{[DANGER]} Fighting detected involving 3 persons. Contact
+security personnel and initiate evacuation protocol immediately'' is
+more useful than simply displaying a label. This is especially true in
+high-pressure situations where operators need to act without pausing to
+interpret raw model outputs.
 
-        \subsection{Future Work}
+\subsection{Limitations}
 
-Future directions include: (i)~multi-epoch fine-tuning with data
-augmentation and class-balanced sampling; (ii)~deployment of a local
-ONNX-quantized LLM to remove the Groq dependency; (iii)~spatial XAI
-overlays (attention heat maps) alongside the textual alert for visual
-        evidence; (iv)~audio-based anomaly detection as a complementary modality;
-(v)~horizontal scaling to multi-camera deployments with a load-balanced
-frame scheduler; and (vi)~a user study quantifying the impact of
-natural-language explanations on operator response time and false-alarm
-handling rate.
+There are several limitations worth acknowledging. The model was
+fine-tuned for only one epoch and on a moderately sized dataset. The two
+classes with less-than-perfect recall---Abuse and NonViolence---would
+likely improve with more training data, additional epochs, or targeted
+data augmentation. The LLM call introduces an external dependency and
+additional latency (typically 200--500~ms per alert) that is not
+captured in the TimesFormer benchmark figures. Replacing the cloud API
+with a locally hosted quantized model would make the system fully
+self-contained and remove this latency. The RTSP URL format in the
+current implementation follows the Dahua camera standard and would need
+minor changes for other manufacturers. Finally, challenging conditions
+such as very low lighting, heavy occlusion, and fisheye-lens distortion
+have not been systematically evaluated.
 
-        % ─────────────────────────────────────────────────────────────────────────────
-        \section{Conclusion}
+\subsection{Future Directions}
+
+Several directions seem worth exploring. Training for more epochs with
+augmentation and class-balanced sampling would address the two imperfect
+recall classes and may improve robustness on harder scenes. Replacing
+the Groq API call with a locally deployed quantized LLM (for example,
+a 4-bit GGUF model) would eliminate the external dependency and reduce
+alert generation time significantly. Adding spatial attention overlays
+alongside the text alert would give operators a visual indication of
+where in the frame the detected activity is occurring. Extending the
+system to handle multiple concurrent camera feeds with a shared
+scheduling queue is another natural next step. A user study with real
+security personnel would help quantify how much the natural-language
+alerts actually improve response speed and reduce false-alarm-related
+interruptions compared to label-only systems.
+
+% ─────────────────────────────────────────────────────────────────────────────
+\section{Conclusion}
 % ─────────────────────────────────────────────────────────────────────────────
 
-This paper presented SENTINEL AI, a real-time explainable AI framework for
-multi-class violence detection in surveillance videos. By combining
-YOLOv8n for person detection and frame annotation, a fine-tuned
-TimesFormer for 14-class spatiotemporal action recognition, and
-        LLaMA 3.1~8B for natural-language security alert generation, the system
-simultaneously addresses the three key gaps in prior surveillance AI:
-binary-only classification, absence of natural-language explainability,
-and lack of multi-source real-time integration. Experimental results
-demonstrate 98.8\% test accuracy on unseen footage, 18.5~ms mean
-inference latency at a 54~FPS-equivalent throughput, and robust per-class
-recall across all high-priority DANGER categories in the 14-class schema.
-The multi-threaded, lock-guarded architecture ensures that AI processing,
-        video streaming, and user interaction remain fully independent and mutually
-non-blocking. SENTINEL AI represents a practical, deployable step toward
-trustworthy, actionable, and interpretable AI-assisted surveillance.
+This paper presented an explainable AI agent-based framework for
+real-time multi-class violence detection in surveillance videos.
+The framework combines YOLOv8n for person detection, a fine-tuned
+TimesFormer for 14-class action recognition, and LLaMA 3.1~8B for
+generating natural-language security alerts---three components that
+together address the binary-classification limitation, the explainability
+gap, and the multi-source integration gap that recur across existing
+surveillance AI literature.
 
-        \section*{Acknowledgment}
-The authors sincerely thank Mrs. P. Jayasri (Project Guide) for her
-continuous guidance and encouragement throughout this project. Gratitude is
-also expressed to the faculty of the Department of Computer Science and
-Engineering for their valuable feedback during development and review.
+The experimental results are encouraging. The model reaches 98.8\%
+accuracy on completely unseen footage after a single fine-tuning epoch,
+with a mean inference latency of 18.5~ms and perfect recall on all seven
+high-danger categories. The multi-threaded design keeps video streaming,
+AI processing, and user interaction fully decoupled so that none of these
+concerns interferes with the others.
 
+What we believe matters most about this work is not any single metric
+but the combination: a system that can tell you \textit{what} is
+happening, \textit{who} is involved, and \textit{what to do about it},
+running in real time on live video from cameras already deployed in
+most security environments. We hope this work provides a useful starting
+point for building surveillance systems that are not only accurate but
+genuinely useful to the people who rely on them.
+
+% ─────────────────────────────────────────────────────────────────────────────
+\section*{Acknowledgment}
+% ─────────────────────────────────────────────────────────────────────────────
+
+The authors thank Mrs. P. Jayasri (Project Guide) for her guidance and
+encouragement throughout this work. They also acknowledge the faculty
+of the Department of Computer Science and Engineering for their
+constructive feedback during the development and review phases.
+
+% ─────────────────────────────────────────────────────────────────────────────
 \begin{thebibliography}{10}
+% ─────────────────────────────────────────────────────────────────────────────
 
-        \bibitem{khan2025}
+\bibitem{khan2025}
 H.~Khan, X.~Yuan, L.~Qingge, and K.~Roy,
-        ``Violence detection from industrial surveillance videos using deep
+``Violence detection from industrial surveillance videos using deep
 learning,''
-        \textit{IEEE Transactions on Industrial Informatics}, 2025.
+\textit{IEEE Transactions on Industrial Informatics}, 2025.
 doi:10.1109/10844266.
 
-        \bibitem{wang2025}
+\bibitem{wang2025}
 Z.~Wang and Y.~Liu,
-        ``STAA: Spatio-temporal attention attribution for real-time interpreting
+``STAA: Spatio-temporal attention attribution for real-time interpreting
 transformer-based AI video models,''
-        \textit{IEEE Transactions on Pattern Analysis and Machine Intelligence},
-        2025.
+\textit{IEEE Transactions on Pattern Analysis and Machine Intelligence},
+2025.
 doi:10.1109/11020668.
 
-        \bibitem{duja2024}
+\bibitem{duja2024}
 K.~U.~Duja, I.~A.~Khan, and M.~Alsuhaibani,
-        ``Video surveillance anomaly detection: A review on deep learning
+``Video surveillance anomaly detection: A review on deep learning
 benchmarks,''
-        \textit{IEEE Access}, 2024.
+\textit{IEEE Access}, 2024.
 doi:10.1109/10744017.
 
-        \bibitem{shoaib2023}
+\bibitem{shoaib2023}
 M.~Shoaib, A.~Ullah, I.~A.~Abbasi, F.~Algarni, and A.~S.~Khan,
-        ``Augmenting the robustness and efficiency of violence detection systems
+``Augmenting the robustness and efficiency of violence detection systems
 for surveillance and non-surveillance scenarios,''
-        \textit{IEEE Access}, 2023.
+\textit{IEEE Access}, 2023.
 doi:10.1109/10304142.
 
-        \bibitem{survey2023}
+\bibitem{survey2023}
 ``A comprehensive survey of machine learning methods for surveillance
 videos anomaly detection,''
-        \textit{IEEE Access}, 2023.
+\textit{IEEE Access}, 2023.
 doi:10.1109/10271300.
 
-        \bibitem{bertasius2021}
+\bibitem{bertasius2021}
 G.~Bertasius, H.~Wang, and L.~Torresani,
-        ``Is space-time attention all you need for video understanding?''
+``Is space-time attention all you need for video understanding?''
 in \textit{Proc. Int. Conf. Machine Learning (ICML)}, 2021.
 
-        \bibitem{jocher2023}
+\bibitem{jocher2023}
 G.~Jocher \textit{et al.},
-        ``Ultralytics YOLOv8,'' 2023.
-        [Online]. Available: \texttt{https://github.com/ultralytics/ultralytics}
+``Ultralytics YOLOv8,'' 2023.
+[Online]. Available: \texttt{https://github.com/ultralytics/ultralytics}
 
 \bibitem{meta2024}
-    Meta AI,
+Meta AI,
 ``LLaMA 3.1: Open foundation and fine-tuned chat models,'' 2024.
-            [Online]. Available: \texttt{https://ai.meta.com/llama/}
+[Online]. Available: \texttt{https://ai.meta.com/llama/}
 
 \end{thebibliography}
 
