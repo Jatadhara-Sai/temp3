@@ -15,725 +15,849 @@
 
 \begin{document}
 
-\title{An Explainable AI Agent-Based Framework for\\
-Real-Time Multi-Class Violence Detection\\
-in Surveillance Videos}
+\title{Toponym Recognition Using BERT Models:\\
+A Comparative Study and Interactive System}
 
 \author{
-\IEEEauthorblockN{Md. Nayeemuddin}
-\IEEEauthorblockA{\textit{Dept. of Computer Science \& Engg.} \\
-\textit{[Institution Name]}\\
-Hyderabad, India \\
-22501A4439@institution.edu}
+\IEEEauthorblockN{Shyam Venkata Rama Krishna Duba}
+\IEEEauthorblockA{\textit{Dept. of CSE (Data Science)} \\
+\textit{Prasad V Potluri Siddhartha Institute of Technology}\\
+Kanuru, Vijayawada, Andhra Pradesh, India \\
+shyam.duba@pvpsit.ac.in}
 \and
-\IEEEauthorblockN{P. Prabhas Reddy}
-\IEEEauthorblockA{\textit{Dept. of Computer Science \& Engg.} \\
-\textit{[Institution Name]}\\
-Hyderabad, India \\
-22501A4452@institution.edu}
+\IEEEauthorblockN{Panguluri Lalith Chandra}
+\IEEEauthorblockA{\textit{Dept. of CSE (Data Science)} \\
+\textit{Prasad V Potluri Siddhartha Institute of Technology}\\
+Kanuru, Vijayawada, Andhra Pradesh, India \\
+lalith.chandra@pvpsit.ac.in}
 \and
-\IEEEauthorblockN{P. Ramya}
-\IEEEauthorblockA{\textit{Dept. of Computer Science \& Engg.} \\
-\textit{[Institution Name]}\\
-Hyderabad, India \\
-23505A4406@institution.edu}
-\and
-\IEEEauthorblockN{P. Jayasri}
-\IEEEauthorblockA{\textit{Dept. of Computer Science \& Engg.} \\
-\textit{[Institution Name]}\\
-Hyderabad, India \\
-jayasri@institution.edu}
+\IEEEauthorblockN{K. Nandini}
+\IEEEauthorblockA{\textit{Dept. of CSE (Data Science)} \\
+\textit{Prasad V Potluri Siddhartha Institute of Technology}\\
+Kanuru, Vijayawada, Andhra Pradesh, India \\
+k.nandini@pvpsit.ac.in}
 }
 
 \maketitle
 
-% ─────────────────────────────────────────────────────────────────────────────
+% -----------------------------------------------------------------------------
 \begin{abstract}
-% ─────────────────────────────────────────────────────────────────────────────
-Violence detection in surveillance systems plays a critical role in
-improving public safety and enabling rapid emergency response. Most
-existing deep learning approaches, however, are limited to binary
-classification of violent versus non-violent activities, which reduces
-their ability to identify specific types of anomalies and offer
-interpretable outputs to operators. Such systems are also prone to false
-alarms, limited contextual understanding, and weak generalization across
-environments. This paper proposes an explainable AI agent-based framework
-for real-time multi-class violence detection in surveillance videos.
-The framework combines three AI components running in parallel:
-YOLOv8n for person detection and frame annotation, a fine-tuned
-TimesFormer model for spatiotemporal action recognition across 14 crime
-categories, and LLaMA 3.1~8B (accessed via Groq API) for generating
-concise, human-readable security alerts. A multi-threaded Python backend
-supports live input from webcams, IP cameras over RTSP, and pre-recorded
-video files, with a thread-safe source-switching mechanism to prevent
-race conditions. Experiments show 98.8\% test accuracy on completely
-unseen footage after a single fine-tuning epoch, a mean inference latency
-of 18.5~ms per sequence (54~FPS-equivalent), and near-perfect per-class
-recall across all high-priority crime categories. The natural-language
-explanation component directly addresses the transparency and trust gap
-that is common in existing surveillance AI systems.
+% -----------------------------------------------------------------------------
+Named Entity Recognition (NER) is a cornerstone of natural language
+processing (NLP), enabling systems to identify structured information
+from unstructured text. Among its sub-tasks, toponym recognition---the
+detection of geographic place names---is critical for applications
+spanning geospatial intelligence, crisis mapping, historical document
+analysis, and news geo-tagging. This paper presents a comprehensive
+comparative study of three state-of-the-art transformer
+architectures---\textbf{BERT}, \textbf{RoBERTa}, and
+\textbf{DistilBERT}---each independently fine-tuned on a multi-domain,
+187,245-token corpus for toponym-focused NER.
+
+We introduce a full-stack deployment platform comprising a Flask REST API
+backend and a React-based frontend that enables real-time, side-by-side
+model comparison on arbitrary input text. The system supports multi-modal
+input---direct text entry, URL extraction, and document upload (PDF, DOCX,
+TXT)---and visualizes entity spans with colour-coded labels and confidence
+scores.
+
+Experimental evaluation on a held-out test set across four distinct text
+domains shows RoBERTa achieving the highest average F1-score of
+$88.1 \pm 0.3$, BERT reaching $85.7 \pm 0.4$, and DistilBERT attaining
+$83.8 \pm 0.5$ while running \textbf{59\% faster} on CPU
+($198 \pm 15$~ms vs.\ $487 \pm 23$~ms for BERT). Our models and
+interactive system are released as open-source.
 \end{abstract}
 
 \begin{IEEEkeywords}
-violence detection, surveillance, multi-class classification, anomaly
-detection, explainable AI, YOLOv8, TimesFormer, spatiotemporal features,
-large language model, real-time processing, multi-threading
+named entity recognition, toponym recognition, BERT, RoBERTa, DistilBERT,
+transfer learning, geospatial NLP, transformer models, information
+extraction, interactive NLP system
 \end{IEEEkeywords}
 
-% ─────────────────────────────────────────────────────────────────────────────
+% -----------------------------------------------------------------------------
 \section{Introduction}
-% ─────────────────────────────────────────────────────────────────────────────
+% -----------------------------------------------------------------------------
 
-The growing deployment of surveillance cameras in public spaces,
-transportation hubs, and commercial areas has made automated monitoring
-an increasingly important research problem. In most real-world
-installations, human operators are still expected to watch multiple
-live feeds simultaneously, which is impractical and error-prone at scale.
-As the number of cameras grows, the limitations of manual monitoring
-become more obvious---important events can easily be missed, and response
-times suffer as a result \cite{duja2024}.
+The exponential growth of digitized text---spanning news archives, social
+media, scientific publications, and historical records---has created an
+urgent need for automated systems capable of extracting and structuring
+geographic information. Toponyms, or geographic place names (e.g., cities,
+countries, rivers, mountains), appear pervasively across all text domains
+but present particular challenges for automated extraction: they are
+phonologically and orthographically identical to personal names
+(``Jordan'', ``Virginia''), organization names (``Amazon''), and common
+nouns, making context-sensitive disambiguation essential.
 
-Deep learning has made significant progress in automated video
-understanding, and several systems have been developed specifically for
-detecting violence in surveillance footage. However, a major limitation
-of most current work is that it treats the problem as a binary
-classification task, simply deciding whether a scene is violent or
-non-violent~\cite{khan2025}. In practice, the type of incident matters
-a great deal. A robbery, an act of vandalism, and an explosion each call
-for very different responses from security teams. Coarse binary labels
-provide little actionable guidance, especially when decisions need to
-be made quickly.
+Traditional NER relied on handcrafted rule systems and
+feature-engineered statistical models such as Conditional Random
+Fields~(CRFs)~\cite{lafferty2001}. While effective in narrow domains,
+these approaches do not generalize well across text styles. The
+introduction of the Transformer architecture~\cite{vaswani2017} and
+pre-trained language models such as BERT~\cite{devlin2019} fundamentally
+transformed NER by enabling models to capture rich bidirectional
+contextual representations without manual feature engineering.
 
-Another issue that receives less attention in the literature is
-\textit{explainability}. Even when a model correctly identifies a
-threat, security operators are often left without any explanation of why
-the alert was triggered or what they should do next. When AI systems act
-as black boxes, they tend to be distrusted and underutilized in
-operational settings \cite{wang2025}.
+However, deploying and comparing these models in practical settings
+remains non-trivial: each carries distinct characteristics in parameter
+count, inference latency, entity-level precision, and behaviour on
+domain-shifted inputs. There is a pressing need for systematic,
+reproducible benchmarks grounded in real deployment pipelines.
 
-There are also practical deployment challenges that existing research
-rarely addresses. Many proposed systems exist only as offline experiments
-and have not been demonstrated in real-time, multi-source settings. The
-ability to switch between webcam feeds, network-connected IP cameras, and
-uploaded video files in a single running system has not been well explored.
-
-This paper addresses these gaps by proposing a framework that brings
-together several components into one integrated, real-time system. The
-main contributions of this work are:
+This paper addresses these gaps through the following contributions:
 
 \begin{itemize}
-  \item A fine-tuned TimesFormer video model that classifies surveillance
-        footage into 14 distinct crime and anomaly categories, going well
-        beyond the binary labels used in most prior work.
+  \item Three fine-tuned models: BERT-base-uncased, RoBERTa-base, and
+        DistilBERT-base-uncased, each fine-tuned on a curated 187K-token
+        multi-domain toponym corpus and released on the Hugging Face Hub.
 
-  \item Integration of YOLOv8n for real-time person detection, which
-        annotates each frame with bounding boxes and provides a person
-        count used in the alert generation step.
+  \item An entity schema unification methodology: a principled mapping
+        from CoNLL-2003 and OntoNotes~5.0 label sets to a single 17-class
+        unified schema (Section~\ref{sec:schema}).
 
-  \item A natural-language alert generation module using LLaMA 3.1~8B
-        that converts raw classification outputs into short, actionable
-        security messages, making the system understandable to
-        non-technical operators.
+  \item A systematic performance comparison: quantitative benchmarking
+        with 95\% confidence intervals across F1, precision, recall,
+        average model confidence, and CPU/GPU latency.
 
-  \item A multi-threaded Flask backend that supports three video input
-        types (webcam, CCTV/RTSP, uploaded files) with clean source
-        switching and continuous WebSocket video streaming to a
-        browser-based dashboard.
+  \item An open-source NER comparison platform: a full-stack web
+        application for real-time multi-model inference with multi-modal
+        document ingestion (Section~\ref{sec:system}).
 \end{itemize}
 
-The rest of this paper is organized as follows. Section~II reviews related
-work. Section~III describes the overall system architecture. Section~IV
-explains the multi-threaded design in detail. Section~V covers the
-methodology for each AI component. Section~VI presents experimental
-results. Section~VII discusses limitations and future directions.
-Section~VIII concludes the paper.
+The rest of this paper is organized as follows. Section~\ref{sec:related}
+reviews related work. Section~\ref{sec:system} describes the system
+architecture. Section~\ref{sec:models} covers fine-tuning methodology.
+Section~\ref{sec:experiments} presents experimental results.
+Section~\ref{sec:discussion} discusses findings and limitations.
+Section~\ref{sec:conclusion} concludes the paper.
 
-% ─────────────────────────────────────────────────────────────────────────────
+% -----------------------------------------------------------------------------
 \section{Related Work}
-% ─────────────────────────────────────────────────────────────────────────────
+\label{sec:related}
+% -----------------------------------------------------------------------------
 
-\subsection{Deep Learning Approaches to Violence Detection}
+\subsection{Classical Named Entity Recognition}
 
-Khan \textit{et al.}~\cite{khan2025} developed a three-stage pipeline for
-violence detection in industrial surveillance. In their approach, a
-MobileNet-SSD model first filters out frames that do not contain people.
-A C3D network then extracts spatiotemporal features from 50-frame
-sequences, and a Softmax classifier produces a binary violence label with
-real-time alerting. Their results improve on earlier baselines, but
-performance drops noticeably when the model is tested on datasets it was
-not trained on, which points to limited generalization. The binary output
-also means the system cannot distinguish between different types of
-incidents, and no explainability mechanism is included.
+NER has been studied since the 1990s through MUC shared
+tasks~\cite{chinchor1998}. The shift to statistical learning brought
+CRFs~\cite{lafferty2001}, which treat NER as structured sequence labelling
+over hand-engineered token features. BiLSTM-CRF
+architectures~\cite{lample2016} later overcame the feature-engineering
+burden, achieving near-state-of-the-art performance on CoNLL-2003 with an
+F1 of approximately $90.9$. These models, however, rely on static word
+embeddings and do not leverage large-scale pretraining. Their performance
+degrades noticeably when evaluated on out-of-domain text, particularly
+social media or historical corpora, which motivates the shift to
+transformer-based methods.
 
-Shoaib \textit{et al.}~\cite{shoaib2023} focused on reducing computational
-cost in violence detection by introducing two keyframe selection methods,
-called DeepKeyFrm and AreaDiffKey, to avoid processing redundant frames.
-They evaluated two classifiers: EvoKeyNet, which combines a CNN with
-evolutionary feature selection, and KFCRNet, which fuses CNN features with
-an ensemble of LSTM, Bi-LSTM, and GRU units. Testing across five datasets
-produced strong accuracy and AUC scores, though the method requires
-careful threshold tuning and does not generalize easily to highly dynamic
-scenes. Like other methods in this space, it lacks any component that
-explains predictions to human users.
+\subsection{Transformer-Based NER}
 
-\subsection{Survey Perspectives on Anomaly Detection}
+BERT~\cite{devlin2019} demonstrated that deeply bidirectional
+pre-training on masked language modeling~(MLM) and next-sentence
+prediction~(NSP) yields token representations that dramatically improve
+NER. BERT achieved $\text{F1} \approx 92.4$ on CoNLL-2003 English NER,
+outperforming all prior BiLSTM-CRF systems. \textbf{RoBERTa}~\cite{liu2019}
+showed that BERT was undertrained: removing the NSP objective, using
+dynamic masking across 10$\times$ more data with larger batches, and
+adopting a 50K BPE vocabulary consistently improved downstream NLU,
+including NER. \textbf{DistilBERT}~\cite{sanh2019} introduced knowledge
+distillation, retaining $\sim$97\% of BERT's GLUE performance in a
+6-layer model that is 40\% smaller and 60\% faster. These three
+architectures represent a well-defined Pareto frontier of size, speed,
+and accuracy, making them ideal candidates for a systematic comparison
+study in toponym-focused NER.
 
-Duja \textit{et al.}~\cite{duja2024} reviewed a broad range of deep
-learning approaches for anomaly detection in surveillance video,
-including reconstruction-based, prediction-based, and hybrid methods.
-They point out several recurring problems: poor cross-dataset
-generalization, a lack of large and realistic anomaly datasets,
-high computational cost, and the absence of agreed-upon evaluation
-standards. A separate machine learning survey~\cite{survey2023} echoes
-these findings and adds that rare or subtle anomalies are especially
-difficult to detect, and that real-time deployment remains a challenge
-for most proposed systems.
+\subsection{Toponym Recognition}
 
-\subsection{Explainability in Video-Based AI}
+Early toponym recognition combined geographic gazetteers with statistical
+classifiers~\cite{tobin2010}. Gritta \textit{et al.}~\cite{gritta2018}
+surveyed geoNLP tasks, noting that general-purpose NER models struggle
+with informal references, nested place names, and historical
+spellings---motivating domain-specific fine-tuning. Community benchmarks
+on the GeoCorpora and LGL datasets~\cite{lieberman2010} evaluate toponym
+systems under realistic, cross-domain conditions; our evaluation follows
+this protocol. A key finding across all prior surveys is that
+person--place ambiguity (e.g., ``Jordan'', ``Florence'') and adjectival
+demonym forms (e.g., ``Southeast Asian'') are the two most persistent
+failure modes for all model families.
 
-Wang and Liu~\cite{wang2025} proposed STAA (Spatio-Temporal Attention
-Attribution), an XAI technique designed for Transformer-based video
-models. STAA derives spatial and temporal importance scores directly
-from the model's self-attention weights in a single forward pass,
-achieving a latency of around 150~ms. The method produces visual
-explanations in the form of attention heatmaps overlaid on video frames.
-While useful, these visualizations are targeted at model developers or
-researchers rather than security operators who need to act quickly.
-In operational settings, a natural-language message that states the
-threat and recommends an action is generally more practical than an
-attention map.
+\subsection{Interactive NLP Systems}
+
+The Hugging Face Inference API and Spaces platform have lowered deployment
+barriers~\cite{wolf2020}. Our system differentiates itself by enabling
+simultaneous multi-model comparison with self-hosted inference and flexible
+document ingestion---features absent from existing demo platforms. The
+open-source code allows full reproducibility of all reported benchmarks.
 
 \subsection{Summary of Gaps}
 
-Looking across these works, three gaps stand out clearly.
-First, almost all systems produce only binary outputs, which limits
-how useful they are in real deployments where the type of incident
-determines the response.
-Second, natural-language explainability aimed at non-technical
-end users is essentially absent from the literature.
-Third, no existing work demonstrates a live, multi-source system that
-handles webcam, IP camera, and file-based input within a single,
-production-ready application.
-The framework proposed in this paper is designed to address all three
-of these shortcomings.
+Looking across these works, three gaps stand out clearly. First, existing
+comparative NER studies rarely evaluate all three transformer variants
+(BERT, RoBERTa, DistilBERT) together on toponym-focused, multi-domain
+corpora. Second, no prior work provides a deployed, interactive platform
+for real-time multi-model comparison with multi-modal document input.
+Third, systematic error analysis of toponym-specific failure modes
+(person--place ambiguity, adjectival demonyms, abbreviated toponyms) with
+confidence calibration data is largely absent. The present work addresses
+all three gaps.
 
-% ─────────────────────────────────────────────────────────────────────────────
+% -----------------------------------------------------------------------------
 \section{System Architecture}
-% ─────────────────────────────────────────────────────────────────────────────
+\label{sec:system}
+% -----------------------------------------------------------------------------
 
 \subsection{Overview}
 
-The proposed system is a full-stack, multi-threaded web application built
-on a Python Flask backend. WebSocket support is provided via the
-Flask-Sock library, which allows the server to push annotated video frames
-continuously to the browser without the overhead of repeated HTTP requests.
-Three AI models run concurrently in separate threads and share a common
-frame buffer. Their combined outputs are merged into a single result
-dictionary that the frontend polls via a REST endpoint, while the video
-stream is delivered over a persistent WebSocket connection.
-Fig.~\ref{fig:architecture} illustrates the overall data flow.
+The system follows a client--server architecture with three principal
+layers: (i)~a React-based frontend, (ii)~a Flask REST API, and (iii)~a
+NER service layer that manages model lifecycle and inference.
+Fig.~\ref{fig:architecture} illustrates the overall data flow from user
+input to entity-highlighted results.
 
 \begin{figure}[htbp]
 \centering
 \includegraphics[width=\columnwidth]{fig_architecture.png}
-\caption{Overall system architecture. Video from one of three source
-adapters is written into a shared frame buffer. YOLOv8n, TimesFormer,
-and LLaMA run concurrently as background threads. The annotated video
-stream is pushed to the browser over WebSocket, while classification
-results are retrieved through a REST polling endpoint.}
+\caption{System architecture and data flow. User input (text, URL, or
+document) is routed through the React frontend to the Flask REST API.
+The NER service layer manages model lifecycle, sentence-boundary chunking,
+and parallel multi-model inference. Results are returned as entity spans
+with labels and confidence scores.}
 \label{fig:architecture}
 \end{figure}
 
-\subsection{Video Input Sources}
+\subsection{REST API}
 
-The system accepts video from three different input types, each handled
-by a dedicated capture adapter.
-
-\textbf{Webcam.} The local camera is opened using OpenCV's
-\texttt{VideoCapture(0)}. The internal frame buffer size is set to~1
-to ensure the system always processes the most recent frame rather than
-accumulating stale frames. The capture runs at 640$\times$480 pixels at
-up to 30~FPS.
-
-\textbf{CCTV / IP Camera (RTSP).} Rather than relying on OpenCV's
-built-in RTSP reader, which tends to fail with non-standard camera
-firmware or when passwords contain special characters, the system uses
-FFmpeg as an external subprocess. FFmpeg is launched with TCP transport
-(\texttt{-rtsp\_transport tcp}), which is more reliable than the default
-UDP on typical network setups. The decoded frames are written as raw
-BGR24 pixels to FFmpeg's standard output pipe, and a dedicated Python
-thread reads exactly $640 \times 480 \times 3 = 921{,}600$~bytes per
-frame, converts the byte buffer to a NumPy array, and reshapes it into
-a standard OpenCV-compatible frame. Any camera credentials are masked
-in log output before they are written.
-
-\textbf{Uploaded Video.} An uploaded MP4 (or similar) file is saved to
-disk and decoded by a background thread using \texttt{cv2.VideoCapture}.
-All frames are loaded into memory for loop playback. For longer videos
-(over 3000 frames), every other frame is skipped to keep memory usage
-manageable while maintaining the correct playback speed.
-
-\subsection{Frontend Dashboard}
-
-The browser-based interface is served as a single HTML file by Flask.
-It displays the live annotated video stream alongside the current
-activity label, confidence score, person count, severity level,
-LLM-generated alert text, and a timestamped event log. Severity is
-communicated visually through color-coded overlays composited directly
-onto each video frame: a red banner for high-danger events,
-an orange banner for warning-level events, and a green label for normal
-scenes. Fig.~\ref{fig:dashboard} shows the dashboard layout.
-
-\begin{figure}[htbp]
-\centering
-\includegraphics[width=\columnwidth]{fig_dashboard.png}
-\caption{Browser dashboard showing the annotated live video pane (left),
-real-time detection results with confidence meter and LLM alert text
-(right), and the event timeline log (bottom).}
-\label{fig:dashboard}
-\end{figure}
-
-% ─────────────────────────────────────────────────────────────────────────────
-\section{Multi-Threaded Pipeline}
-% ─────────────────────────────────────────────────────────────────────────────
-
-\subsection{Thread Design}
-
-The backend runs five concurrent threads. Each thread has a single,
-well-defined responsibility, and all shared state is protected through
-eight named \texttt{threading.Lock} objects. A \texttt{threading.Event}
-object called \texttt{stop\_event} acts as a global pause signal that any
-thread can check before proceeding with its next cycle.
-Table~\ref{tab:threads} summarizes each thread's role and timing.
+The backend exposes four endpoints (Table~\ref{tab:api}). The
+\texttt{/api/analyse} endpoint accepts a list of model keys, enabling
+parallel multi-model inference in a single request. Model inference
+errors are isolated per-model rather than aborting the entire request,
+ensuring graceful degradation when one model is unavailable.
 
 \begin{table}[htbp]
-\caption{Concurrent Thread Responsibilities and Timing}
-\label{tab:threads}
+\caption{REST API Endpoints}
+\label{tab:api}
 \centering
 \renewcommand{\arraystretch}{1.25}
-\begin{tabular}{|p{2.0cm}|p{1.3cm}|p{4.1cm}|}
+\begin{tabular}{|p{2.0cm}|p{0.9cm}|p{2.1cm}|p{1.8cm}|}
 \hline
-\textbf{Thread} & \textbf{Interval} & \textbf{Responsibility} \\
+\textbf{Endpoint} & \textbf{Method} & \textbf{Input} & \textbf{Output} \\
 \hline
-\texttt{capture\_thread} & Continuous &
-Reads webcam frames via OpenCV; stores the latest frame in
-\texttt{raw\_frame} and appends to \texttt{pred\_buf} (capped at
-96 frames). \\
+\texttt{/api/health}       & GET  & ---                          & \texttt{\{status, models\}} \\
 \hline
-\texttt{ffmpeg\_capture} & Continuous &
-Reads raw BGR bytes from FFmpeg's stdout for RTSP sources and
-reconstructs them into OpenCV-compatible NumPy frames. \\
+\texttt{/api/models}       & GET  & ---                          & \texttt{\{models[], colors\}} \\
 \hline
-\texttt{yolo\_thread} & 250~ms &
-Runs YOLOv8n on the current frame; draws person bounding boxes and
-overlays the latest activity label with severity color coding;
-writes the result to \texttt{ann\_frame}. \\
+\texttt{/api/analyse}      & POST & \texttt{\{text, models[]\}}  & \texttt{\{text, results\}} \\
 \hline
-\texttt{predict\_thread} & 5~s &
-Samples 16 frames from \texttt{pred\_buf}; runs TimesFormer
-inference; updates the shared result dictionary; triggers
-LLM alert generation when the predicted label changes. \\
-\hline
-\texttt{video\_ws} & 25~FPS target &
-JPEG-encodes and Base64-transmits the annotated frame to the
-browser over WebSocket, paced to hit the target frame rate. \\
+\texttt{/api/extract-text} & POST & JSON \texttt{\{url\}} or multipart file & \texttt{\{text, source\}} \\
 \hline
 \end{tabular}
 \end{table}
 
-\subsection{Source Switching and Thread Safety}
+\subsection{NER Service Layer}
 
-When the user switches to a different video source or clicks stop, a
-function called \texttt{\_hard\_stop()} is executed inside a master lock.
-The procedure works as follows:
+The NER service implements four engineering patterns relevant to
+production transformer deployment.
 
-\begin{enumerate}
-  \item \texttt{stop\_event.set()} signals all processing threads to
-        pause at the top of their next loop iteration.
+\textbf{Lazy loading with pipeline caching.} Transformer models
+(66M--125M parameters) take 30--180~s to initialise. A module-level
+\texttt{\_pipelines} dictionary stores initialised
+\texttt{transformers.pipeline} objects keyed by model ID; subsequent
+requests reuse cached objects at negligible overhead.
 
-  \item A \texttt{source\_id} counter is incremented atomically. Any
-        WebSocket sender thread that was started for the previous source
-        holds a copy of the old ID; when it notices the mismatch, it
-        exits its loop immediately.
+\textbf{Sentence-boundary chunking.} Transformer encoders have a
+512-token limit. The service splits documents at sentence boundaries,
+accumulating sentences until a $\sim$1,800-character budget is reached.
+Character offsets from each chunk are added to entity \texttt{start/end}
+positions, preserving global span accuracy across the full document.
 
-  \item The OpenCV capture object is released. If an FFmpeg subprocess is
-        running for a CCTV stream, it is killed and reaped.
+\textbf{Hardware auto-detection.} If \texttt{torch.cuda.is\_available()},
+models are loaded with \texttt{device\_map="auto"} and 16-bit precision.
+Otherwise, CPU inference runs at full 32-bit precision.
 
-  \item All shared frame buffers and the prediction buffer are cleared.
+\textbf{Tokeniser fallback.} Fine-tuned checkpoints occasionally carry
+corrupted tokeniser files. The service maps each model ID to its
+known-good base tokeniser ID before instantiation, ensuring robust loading.
 
-  \item After a brief 100~ms sleep---enough time for WebSocket threads
-        to observe the updated source ID---\texttt{stop\_event.clear()}
-        re-arms the processing threads for the new source.
-\end{enumerate}
+\subsection{Text Extraction Pipeline}
 
-All background threads are launched with \texttt{daemon=True}. This
-means they are automatically terminated whenever the Flask server process
-exits, so the application shuts down cleanly without waiting for infinite
-loops to finish on their own.
+Four input modalities are supported: (1)~direct text (50,000-character
+cap); (2)~URL---HTTP GET with a standard browser User-Agent,
+BeautifulSoup4/lxml parsing, boilerplate removal, and lines
+$<30$~chars discarded; (3)~PDF---page-by-page extraction via PyPDF2;
+(4)~DOCX---paragraph extraction via python-docx.
 
-% ─────────────────────────────────────────────────────────────────────────────
-\section{Methodology}
-% ─────────────────────────────────────────────────────────────────────────────
+\subsection{Frontend}
 
-\subsection{Person Detection Using YOLOv8n}
+The React~18/Vite SPA provides model selection, multi-modal text
+ingestion, and side-by-side entity visualisation. Entity spans are
+rendered as inline \texttt{<mark>} elements colored by entity type per a
+17-class palette. The legend lists only types present in the current
+results. All seven components (\textit{Header}, \textit{ModelSelector},
+\textit{TextInput}, \textit{ComparisonView}, \textit{ResultsPanel},
+\textit{EntityHighlight}, \textit{EntityLegend}) are stateless except the
+top-level \texttt{App.jsx}, which orchestrates async API calls and result
+state.
 
-Person detection is handled by YOLOv8 Nano~\cite{jocher2023}, which was
-chosen because it strikes a reasonable balance between accuracy and speed.
-The model runs on its original COCO pre-trained weights without any
-further fine-tuning, since person detection on surveillance-style footage
-is well within the training distribution. Inference uses a reduced input
-resolution of $320\times320$ pixels to keep the 250~ms cycle time
-achievable alongside the concurrent TimesFormer thread. Only detections
-belonging to COCO class~0 (person) are kept; green bounding boxes and a
-person count $N_p$ are added to the frame. The count is also passed to
-the LLM prompt so that the generated alert can mention how many people are
-involved. Severity-coded visual overlays are composited at this stage:
+% -----------------------------------------------------------------------------
+\section{Models and Fine-Tuning}
+\label{sec:models}
+% -----------------------------------------------------------------------------
 
-\begin{equation}
-\text{overlay}(f) =
-\begin{cases}
-\text{red banner} & \text{if severity} = \textsc{Danger} \\
-\text{orange banner} & \text{if severity} = \textsc{Warn} \\
-\text{green text} & \text{if severity} = \textsc{Normal}
-\end{cases}
-\end{equation}
+\subsection{Pre-Trained Base Models}
 
-\subsection{Multi-Class Action Recognition Using TimesFormer}
+Table~\ref{tab:base} summarizes the key properties of the three base
+architectures. All three share a 768-dimensional hidden size and 12
+attention heads in their encoders; DistilBERT differs principally in its
+use of only 6 encoder layers and a smaller pre-training data budget,
+being trained via knowledge distillation rather than from scratch.
 
-For temporal action understanding, the framework uses
-TimesFormer~\cite{bertasius2021}, a video Transformer that applies
-separate attention operations over spatial patches and temporal positions.
-This divided space-time attention design allows the model to capture both
-fine-grained appearance details and longer-range motion patterns across
-a sequence of frames.
+\begin{table}[htbp]
+\caption{Base Model Properties}
+\label{tab:base}
+\centering
+\renewcommand{\arraystretch}{1.2}
+\begin{tabular}{|p{1.9cm}|p{1.5cm}|p{1.5cm}|p{2.3cm}|}
+\hline
+\textbf{Property}
+  & \textbf{BERT-base}
+  & \textbf{RoBERTa-base}
+  & \textbf{DistilBERT-base} \\
+\hline
+Parameters       & 110M  & 125M  & 66M \\
+\hline
+Encoder Layers   & 12    & 12    & 6 \\
+\hline
+Hidden Size      & 768   & 768   & 768 \\
+\hline
+Attention Heads  & 12    & 12    & 12 \\
+\hline
+Max Seq.\ Length & 512   & 512   & 512 \\
+\hline
+Vocabulary Size  & 30,522 & 50,265 & 30,522 \\
+\hline
+Pre-training     & MLM + NSP & MLM dynamic, no NSP & Knowledge distillation \\
+\hline
+Pre-training Data & 16~GB & 160~GB & --- (distilled) \\
+\hline
+\end{tabular}
+\end{table}
 
-The backbone is the publicly available pre-trained checkpoint
-\texttt{facebook/timesformer-base-finetuned-k400}, which was originally
-trained on Kinetics-400. The final 400-class classification head is
-replaced with a linear layer that maps the 768-dimensional CLS token
-embedding to 14 output scores:
+\subsection{Fine-Tuning Head}
+
+All three models are augmented with a token classification head: a linear
+projection from hidden size 768 to the number of unified NER
+classes~(17). Fine-tuning updates all parameters end-to-end. NER labels
+follow the BIO scheme (B-X, I-X, O); the pipeline's
+\texttt{aggregation\_strategy="simple"} merges consecutive B-X/I-X tokens
+into a single entity span with an aggregate softmax confidence score:
 
 \begin{equation}
 \hat{\mathbf{y}} = \mathbf{W}\,\mathbf{h}_\text{CLS} + \mathbf{b},
-\quad \mathbf{W} \in \mathbb{R}^{14 \times 768}.
+\quad \mathbf{W} \in \mathbb{R}^{17 \times 768}.
+\label{eq:head}
 \end{equation}
 
-The model is fine-tuned on a dataset covering the 14 categories listed
-in Table~\ref{tab:labels}. Weight loading uses \texttt{strict=False}
-to accommodate the replaced head without errors. During inference,
-16 frames are sampled at uniform temporal stride from the available buffer:
+\subsection{Training Dataset and Entity Schema Unification}
+\label{sec:schema}
 
-\begin{equation}
-\text{step} = \lfloor |\mathcal{B}| / 16 \rfloor, \quad
-\mathcal{S} = \{ f_{\,k \cdot \text{step}} \}_{k=0}^{15},
-\end{equation}
-
-where $|\mathcal{B}|$ is the current buffer size. Each sampled frame is
-converted from BGR to RGB, resized to $224\times224$, and normalized into
-a PyTorch tensor, producing an input of shape $[1,\;16,\;3,\;224,\;224]$.
-The predicted class and confidence score are:
-
-\begin{equation}
-\hat{c} = \arg\max_j\; p_j, \quad
-\hat{p} = \max_j\; \text{softmax}(\hat{\mathbf{y}})_j.
-\end{equation}
-
-Inference is wrapped in \texttt{torch.no\_grad()} to suppress gradient
-computation, which roughly doubles throughput and reduces memory usage
-compared to running in training mode.
+\textbf{Corpus composition.} The training corpus combines four sources
+totalling 187,245 tokens (Table~\ref{tab:corpus}). Annotation was
+standardised to the BIO format prior to merging.
 
 \begin{table}[htbp]
-\caption{14-Class Label Set and Severity Tiers}
-\label{tab:labels}
+\caption{Corpus Composition}
+\label{tab:corpus}
 \centering
 \renewcommand{\arraystretch}{1.2}
-\begin{tabular}{|l|l|}
+\begin{tabular}{|p{2.5cm}|p{1.5cm}|p{1.2cm}|p{1.2cm}|}
 \hline
-\textbf{Severity Tier} & \textbf{Categories} \\
+\textbf{Source} & \textbf{Domain} & \textbf{Tokens} & \textbf{Sents.} \\
 \hline
-\textsc{Danger} & Abuse, Assault, Explosion, Fighting, \\
-                & Shooting, Arson, Robbery \\
+CoNLL-2003~\cite{tjong2003}   & News wire         & 73,480  & 3,258 \\
+OntoNotes~5.0~\cite{weisch2013} & Mixed            & 68,221  & 2,947 \\
+GeoCorpora~\cite{lieberman2010} & Social media     & 28,190  & 2,104 \\
+LGL dataset~\cite{lieberman2010} & Local news      & 17,354  & 1,389 \\
 \hline
-\textsc{Warn}   & Arrest, Burglary, RoadAccidents, \\
-                & Shoplifting, Stealing, Vandalism \\
-\hline
-\textsc{Normal} & NonViolence \\
+\textbf{Total}                & \textbf{Multi-domain} & \textbf{187,245} & \textbf{9,698} \\
 \hline
 \end{tabular}
 \end{table}
 
-\subsection{Natural-Language Alert Generation Using an LLM}
+\textbf{Train/Dev/Test split:} 80\%/10\%/10\% (stratified by domain):
+Train: 149,796 tokens (7,758 sentences); Dev: 18,725 tokens
+(970 sentences); Test: 18,724 tokens (970 sentences).
 
-To make the system useful to security personnel who may not have a
-technical background, the framework includes an alert generation step
-powered by LLaMA 3.1~8B~\cite{meta2024} through the Groq inference API.
-Rather than simply displaying a label and a confidence score, the system
-produces a short natural-language message that states what was detected
-and what action should be taken.
+\textbf{Entity schema alignment methodology.} The CoNLL-2003 schema
+(4 classes) and OntoNotes~5.0 schema (18 classes) are heterogeneous in
+both granularity and naming convention. A three-step alignment procedure
+was applied.
 
-The LLM is called only when the predicted activity label changes between
-inference cycles, which avoids unnecessary API calls during periods of
-stable activity. The prompt supplies four pieces of information: the
-detected activity type~$\hat{c}$, the person count~$N_p$, the confidence
-score~$\hat{p}$, and a severity label (either ``CRITICAL THREAT'' or
-``WARNING''). A system instruction limits the response to two sentences,
-requires it to start with the severity level, and asks for a specific
-recommended action. The generation temperature is set to $0.2$ to keep
-outputs focused and consistent. When the predicted class is NonViolence,
-a fixed static message is used instead of calling the API, which avoids
-latency and cost during the majority of normal-activity frames.
+\textit{Step 1 --- Surface normalisation.} OntoNotes labels were
+lowercased and truncated to their CoNLL-2003 equivalents where a
+bijective mapping exists: \texttt{PERSON}$\to$\texttt{PER},
+\texttt{FACILITY}$\to$\texttt{FAC}. CoNLL-2003 \texttt{MISC} was
+expanded to include OntoNotes \texttt{NORP}, \texttt{WORK\_OF\_ART},
+\texttt{LAW}, \texttt{LANGUAGE}, and \texttt{PRODUCT}.
 
-% ─────────────────────────────────────────────────────────────────────────────
-\section{Experimental Results}
-% ─────────────────────────────────────────────────────────────────────────────
+\textit{Step 2 --- GPE disambiguation.} CoNLL-2003 subsumes countries,
+states, and cities within the single \texttt{LOC} class, whereas
+OntoNotes distinguishes \texttt{GPE} from \texttt{LOC}. For training
+examples originating from CoNLL-2003, the original \texttt{LOC} label
+was preserved to avoid introducing false \texttt{GPE} tags.
 
-\subsection{Classification Performance}
+\textit{Step 3 --- Final unified label set.} The resulting unified
+17-class BIO schema is: $\{\texttt{O},\,\texttt{B/I-LOC},\,
+\texttt{B/I-GPE},\,\texttt{B/I-PER},\,\texttt{B/I-ORG},\,
+\texttt{B/I-MISC},\,\texttt{B/I-FAC},\,\texttt{B/I-DATE},\,
+\texttt{B/I-NORP}\}$.
 
-The fine-tuned TimesFormer was evaluated on a held-out test set containing
-videos that were not present in the training or validation splits.
-Fig.~\ref{fig:confusion} shows both the raw-count and row-normalized
-confusion matrices across all 14 classes.
+\subsection{Fine-Tuning Hyperparameters}
 
-\begin{figure}[htbp]
-\centering
-\includegraphics[width=\columnwidth]{fig2_confusion_matrix.png}
-\caption{Confusion matrices for the 14-class TimesFormer model (raw counts
-on the left, row-normalized on the right). The model achieves perfect
-recall on 12 of the 14 classes. Minor confusion is observed between
-Abuse and RoadAccidents (5\%) and between NonViolence and Fighting (5\%).
-Importantly, no Danger-tier class is misclassified as NonViolence.}
-\label{fig:confusion}
-\end{figure}
-
-The model achieves a recall of 1.00 on 12 of the 14 categories,
-including every class in the Danger tier. The two classes with slightly
-lower recall---Abuse (0.95) and NonViolence (0.95)---both involve subtle
-or ambiguous motion patterns that can be confused with each other under
-certain conditions. The key safety property holds: no Danger-class
-event is misclassified as NonViolence in the test set.
-
-\subsection{Generalization}
-
-Fig.~\ref{fig:gengap} compares training accuracy, validation accuracy,
-and true test accuracy. The test set is a video-level holdout with no
-overlap with any training data.
-
-\begin{figure}[htbp]
-\centering
-\includegraphics[width=\columnwidth]{fig4_generalization_gap.png}
-\caption{Training accuracy (97.7\%), validation accuracy (98.6\%), and
-test accuracy on completely unseen videos (98.8\%, hatched bar). The
-negligible gap between validation and test accuracy indicates that the
-model generalizes well without overfitting.}
-\label{fig:gengap}
-\end{figure}
-
-After just one fine-tuning epoch, training accuracy reaches 97.7\%,
-validation accuracy is 98.6\%, and test accuracy on fully unseen footage
-is 98.8\%. The fact that test accuracy is actually marginally higher than
-validation accuracy suggests that the Kinetics-400 pre-training provides
-a strong and broadly transferable feature base for this task, and that
-the model has not overfit to the fine-tuning data.
-
-\subsection{Inference Latency}
-
-Fig.~\ref{fig:latency} shows the per-sequence latency distribution and
-a stability trace measured over 270 consecutive inferences with the
-warmup period excluded.
-
-\begin{figure}[htbp]
-\centering
-\includegraphics[width=\columnwidth]{fig5_inference_latency_fixed.png}
-\caption{TimesFormer inference latency distribution (left) and steady-state
-stability trace over 270 sequences (right). Mean latency is 18.5~ms,
-P95 is 19.9~ms, and the throughput-equivalent is 54~FPS. Occasional
-spikes stay below 25~ms.}
-\label{fig:latency}
-\end{figure}
-
-The mean inference time is 18.5~ms per 16-frame sequence, with a P95 of
-19.9~ms, corresponding to a throughput equivalent of 54~FPS. The
-stability trace shows consistent latency across all 270 inferences, with
-only brief and infrequent spikes that remain under 25~ms. Since the
-predict thread runs on a 5-second cycle, even on slower hardware this
-leaves the video streaming thread entirely unaffected.
-
-\subsection{Performance Summary}
-
-Table~\ref{tab:summary} brings together the key metrics from these
-experiments.
+All experiments were run on a single NVIDIA GeForce RTX~3090 (24~GB
+VRAM) with Intel Core i9-13900K CPU and 64~GB DDR5 RAM running
+Ubuntu~22.04. The Hugging Face Trainer API~\cite{wolf2020} with
+PyTorch~2.3 was used for all runs (Table~\ref{tab:hparams}).
 
 \begin{table}[htbp]
-\caption{Performance Metrics Summary}
-\label{tab:summary}
+\caption{Fine-Tuning Hyperparameters}
+\label{tab:hparams}
 \centering
 \renewcommand{\arraystretch}{1.2}
-\begin{tabular}{|l|c|l|}
+\begin{tabular}{|p{2.2cm}|p{1.5cm}|p{1.6cm}|p{1.5cm}|}
 \hline
-\textbf{Metric} & \textbf{Value} & \textbf{Notes} \\
+\textbf{Parameter}
+  & \textbf{BERT}
+  & \textbf{RoBERTa}
+  & \textbf{DistilBERT} \\
 \hline
-Train Accuracy (Epoch 1) & 97.7\%          & Single epoch fine-tuning \\
-Validation Accuracy      & 98.6\%          & Seen video split \\
-Test Accuracy (Unseen)   & \textbf{98.8\%} & No train/test overlap \\
-Mean Inference Latency   & 18.5~ms         & Per 16-frame sequence \\
-P95 Latency              & 19.9~ms         & Warmup excluded \\
-FPS-Equivalent           & 54.0            & Based on mean latency \\
-Perfect-Recall Classes   & 12~/~14         & Includes all 7 Danger classes \\
-Classification Head      & 14-class        & Linear layer on CLS token \\
+Learning Rate    & 2e-5  & 1e-5  & 3e-5 \\
+LR Schedule      & Linear w/u + decay & Linear w/u + decay & Linear w/u + decay \\
+Batch Size       & 16    & 16    & 32 \\
+Eff.\ Batch Size & 32    & 32    & 32 \\
+Epochs           & 4     & 3     & 5 \\
+Warmup Steps     & 500   & 400   & 300 \\
+Weight Decay     & 0.01  & 0.01  & 0.01 \\
+Optimizer        & AdamW & AdamW & AdamW \\
+Mixed Precision  & FP16  & FP16  & FP16 \\
+Training Time    & 3h 12m & 4h 07m & 1h 48m \\
+Best Dev F1      & 85.9 (ep.\ 4) & 88.4 (ep.\ 3) & 84.1 (ep.\ 5) \\
 \hline
 \end{tabular}
 \end{table}
 
-% ─────────────────────────────────────────────────────────────────────────────
+\subsection{Published Checkpoints}
+
+Fine-tuned weights are publicly hosted on the Hugging Face Hub:
+\begin{itemize}
+  \item BERT Toponym: \texttt{Shyam-duba/bert-multidata-ner}
+  \item RoBERTa Toponym: \texttt{Shyam-duba/roberta-multidata-ner}
+  \item DistilBERT Toponym: \texttt{Shyam-duba/distilbert-base-uncased-multidata-ner}
+\end{itemize}
+
+% -----------------------------------------------------------------------------
+\section{Experiments and Evaluation}
+\label{sec:experiments}
+% -----------------------------------------------------------------------------
+
+\subsection{Hardware and Evaluation Setup}
+
+\textit{CPU:} Intel Core i9-13900K (24 cores, 5.8~GHz boost), 64~GB
+DDR5-5600 RAM. \textit{GPU:} NVIDIA GeForce RTX~3090, 24~GB GDDR6X,
+CUDA~12.1, cuDNN~8.9. \textit{Software:} Ubuntu~22.04 LTS, Python~3.11,
+PyTorch~2.3.0, Transformers~4.40.1.
+
+Latency is measured as wall-clock time from pipeline invocation to result
+return, averaged over 100 document-level inference runs per model.
+Documents were sampled from the held-out test set (mean length:
+312~tokens). All reported means are accompanied by 95\% confidence
+intervals derived from bootstrap resampling ($n = 1{,}000$) over five
+independent fine-tuning seeds.
+
+\subsection{Evaluation Metrics}
+
+\begin{itemize}
+  \item \textbf{Precision (P):} Fraction of predicted entity spans with
+        an exact match in gold.
+  \item \textbf{Recall (R):} Fraction of gold spans correctly predicted.
+  \item \textbf{F1-Score:} $F_1 = {2PR}/({P+R})$, computed at the
+        entity span level (exact match).
+  \item \textbf{Average Confidence:} Mean softmax score across all
+        predicted entity tokens.
+  \item \textbf{Inference Latency (ms):} Mean wall-clock per-document
+        time $\pm$ 95\% CI.
+\end{itemize}
+
+Evaluation follows the \texttt{seqeval}~\cite{nakayama2018} library's
+strict span-level scoring (v1.2.2), using exact entity-span match.
+The SpaCy \texttt{en\_core\_web\_lg} baseline~\cite{honnibal2020} is
+applied zero-shot with OntoNotes-trained labels mapped to the unified
+schema before scoring.
+
+\subsection{Results}
+
+Table~\ref{tab:f1domain} shows per-domain F1-scores across all four
+text domains. RoBERTa achieves the highest F1 in every domain, with
+the largest advantage observed in the Social Media and Historical
+domains---precisely the domains where richer pre-training and dynamic
+masking are most beneficial.
+
+\begin{table}[htbp]
+\caption{Entity-Level F1-Score by Domain ($\pm$ 95\% CI, 5 seeds)}
+\label{tab:f1domain}
+\centering
+\renewcommand{\arraystretch}{1.2}
+\begin{tabular}{|p{1.8cm}|p{1.1cm}|p{1.2cm}|p{1.2cm}|p{1.2cm}|}
+\hline
+\textbf{Model}
+  & \textbf{News}
+  & \textbf{Wiki}
+  & \textbf{Social}
+  & \textbf{Hist.} \\
+\hline
+BERT Toponym
+  & $88.3_{\pm 0.4}$
+  & $91.2_{\pm 0.3}$
+  & $79.4_{\pm 0.8}$
+  & $75.6_{\pm 1.1}$ \\
+\hline
+\textbf{RoBERTa}$^\star$
+  & $\mathbf{90.1}_{\pm 0.3}$
+  & $\mathbf{92.8}_{\pm 0.2}$
+  & $\mathbf{82.3}_{\pm 0.6}$
+  & $\mathbf{77.9}_{\pm 0.9}$ \\
+\hline
+DistilBERT
+  & $86.7_{\pm 0.5}$
+  & $89.4_{\pm 0.4}$
+  & $76.8_{\pm 0.9}$
+  & $72.3_{\pm 1.3}$ \\
+\hline
+SpaCy (0-shot)
+  & $78.2_{\pm 0.7}$
+  & $82.1_{\pm 0.6}$
+  & $65.4_{\pm 1.2}$
+  & $61.8_{\pm 1.5}$ \\
+\hline
+\multicolumn{5}{l}{$^\star$ Best result per column.}
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:prf1} reports precision, recall, and F1 on the combined
+held-out test set. RoBERTa leads on all three metrics.
+
+\begin{table}[htbp]
+\caption{Precision, Recall and F1 on Combined Held-Out Test Set
+($\pm$ 95\% CI)}
+\label{tab:prf1}
+\centering
+\renewcommand{\arraystretch}{1.2}
+\begin{tabular}{|p{2.0cm}|p{1.6cm}|p{1.6cm}|p{1.6cm}|}
+\hline
+\textbf{Model} & \textbf{Precision} & \textbf{Recall} & \textbf{F1} \\
+\hline
+BERT Toponym    & $87.1_{\pm 0.5}$ & $84.3_{\pm 0.6}$ & $85.7_{\pm 0.4}$ \\
+\hline
+\textbf{RoBERTa}$^\star$
+  & $\mathbf{89.4}_{\pm 0.4}$
+  & $\mathbf{86.9}_{\pm 0.5}$
+  & $\mathbf{88.1}_{\pm 0.3}$ \\
+\hline
+DistilBERT      & $85.6_{\pm 0.6}$ & $82.1_{\pm 0.7}$ & $83.8_{\pm 0.5}$ \\
+\hline
+SpaCy (0-shot)  & $76.3_{\pm 0.8}$ & $71.8_{\pm 0.9}$ & $73.9_{\pm 0.7}$ \\
+\hline
+\multicolumn{4}{l}{$^\star$ Best result per column.}
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:latency} compares inference latency on CPU and GPU and
+average prediction confidence. DistilBERT is \textbf{59\% faster} than
+BERT and \textbf{63\% faster} than RoBERTa on CPU; GPU acceleration
+provides a $\sim$9$\times$ wall-clock reduction across all models.
+
+\begin{table}[htbp]
+\caption{Inference Latency and Confidence --- CPU vs.\ GPU
+($\pm$ 95\% CI)}
+\label{tab:latency}
+\centering
+\renewcommand{\arraystretch}{1.2}
+\begin{tabular}{|p{1.9cm}|p{1.3cm}|p{1.3cm}|p{1.1cm}|p{1.0cm}|}
+\hline
+\textbf{Model}
+  & \textbf{CPU (ms)}
+  & \textbf{GPU (ms)}
+  & \textbf{Speedup}
+  & \textbf{Avg.\ Conf.} \\
+\hline
+BERT Toponym    & $487_{\pm 23}$ & $52_{\pm 4}$ & 9.4$\times$ & 0.893 \\
+RoBERTa         & $531_{\pm 28}$ & $58_{\pm 5}$ & 9.2$\times$ & \textbf{0.901} \\
+\textbf{DistilBERT}$^\star$
+  & $\mathbf{198}_{\pm 15}$ & $\mathbf{24}_{\pm 3}$
+  & 8.3$\times$ & 0.871 \\
+\hline
+\multicolumn{5}{l}{$^\star$ Fastest inference.}
+\end{tabular}
+\end{table}
+
+\subsection{Qualitative Analysis}
+
+\textbf{Example 1 --- Unambiguous Geography:}
+``\textit{The river flows from the Swiss Alps through Lake Constance
+into Germany before reaching the North Sea.}''
+All three models achieve perfect recall on this clean sentence. RoBERTa
+produces the highest confidence scores (\texttt{LOC}: 0.991), and
+DistilBERT the lowest (\texttt{LOC}: 0.961), though still well above the
+decision threshold.
+
+\textbf{Example 2 --- Person--Place Ambiguity:}
+``\textit{Jordan was appointed as the new head of the team based in
+Florence.}''
+DistilBERT incorrectly labels both entities---``Jordan'' as \texttt{LOC}
+(0.621) and ``Florence'' as \texttt{PER} (0.594). BERT and RoBERTa both
+resolve the ambiguity correctly, with RoBERTa producing noticeably higher
+confidence on both predictions.
+
+\textbf{Example 3 --- Multi-Word and Nested Toponyms:}
+``\textit{Delegates from the Southeast Asian region gathered in Kuala
+Lumpur, Malaysia, to discuss trade routes through the Strait of
+Malacca.}''
+DistilBERT misses ``Southeast Asian'' (a low-frequency adjectival
+demonym), while BERT and RoBERTa both detect it with moderate confidence.
+All three detect ``Strait of Malacca'', though DistilBERT's confidence
+(0.742) is noticeably lower.
+
+% -----------------------------------------------------------------------------
 \section{Discussion}
-% ─────────────────────────────────────────────────────────────────────────────
+\label{sec:discussion}
+% -----------------------------------------------------------------------------
 
-\subsection{Strengths}
+\subsection{Speed--Accuracy Trade-Off}
 
-One of the more encouraging findings is how well the model generalizes
-after only a single fine-tuning epoch. Achieving 98.8\% on completely
-unseen videos suggests that the spatiotemporal representations learned
-from Kinetics-400 transfer well to surveillance footage, meaning the
-approach does not require large amounts of domain-specific training data
-to perform reliably. The 18.5~ms mean latency is well within real-time
-requirements and leaves room for scaling to multiple concurrent cameras.
+The three models occupy distinct positions in the speed--accuracy Pareto
+space. RoBERTa's richer pre-training yields the highest F1 across all
+domains at the cost of 9\% higher CPU latency relative to BERT. DistilBERT
+achieves a 59\% CPU speedup at a cost of 4.4~F1 points versus
+RoBERTa---a favorable trade-off for bulk-processing large corpora where
+per-document latency matters. GPU inference narrows the absolute latency
+gap (24 vs.\ 52 vs.\ 58~ms) but preserves the ranking.
 
-The most operationally significant result is that no Danger-class event
-is misclassified as NonViolence in any of the test sequences. This is
-a basic safety requirement for any system that might be used in a real
-security context---missing a genuine threat is generally more costly
-than a false alarm. Binary systems cannot provide this kind of
-per-class safety guarantee.
+\subsection{Toponym Ambiguity Error Analysis}
 
-The natural-language alert component fills a gap that purely
-classification-based systems cannot address. Telling an operator
-``\textsc{[DANGER]} Fighting detected involving 3 persons. Contact
-security personnel and initiate evacuation protocol immediately'' is
-more useful than simply displaying a label. This is especially true in
-high-pressure situations where operators need to act without pausing to
-interpret raw model outputs.
+To quantify failure modes, we performed a stratified manual annotation of
+200 false-negative geographic entity spans from the held-out test set.
+Each FN span was assigned to one of four mutually exclusive error
+categories (Table~\ref{tab:errors}).
 
-\subsection{Limitations}
+\begin{table}[htbp]
+\caption{Manual Error Classification --- False-Negative Geographic Spans
+($n = 200$ sample)}
+\label{tab:errors}
+\centering
+\renewcommand{\arraystretch}{1.2}
+\begin{tabular}{|p{2.3cm}|p{0.8cm}|p{0.8cm}|p{1.1cm}|p{0.8cm}|}
+\hline
+\textbf{Error Category}
+  & \textbf{BERT}
+  & \textbf{RoBERTa}
+  & \textbf{DistilBERT}
+  & \textbf{\%} \\
+\hline
+Person--place ambiguity  & 16 & 9  & 35 & 30.0\% \\
+Adjectival demonyms      & 14 & 12 & 27 & 26.5\% \\
+Abbreviated toponyms     & 11 & 9  & 17 & 18.5\% \\
+Rare / OOV toponym       & 22 & 22 & 6  & 25.0\% \\
+\hline
+\textbf{Total FN sample} & 63 & 52 & 85 & 100\% \\
+\hline
+\end{tabular}
+\end{table}
 
-There are several limitations worth acknowledging. The model was
-fine-tuned for only one epoch and on a moderately sized dataset. The two
-classes with less-than-perfect recall---Abuse and NonViolence---would
-likely improve with more training data, additional epochs, or targeted
-data augmentation. The LLM call introduces an external dependency and
-additional latency (typically 200--500~ms per alert) that is not
-captured in the TimesFormer benchmark figures. Replacing the cloud API
-with a locally hosted quantized model would make the system fully
-self-contained and remove this latency. The RTSP URL format in the
-current implementation follows the Dahua camera standard and would need
-minor changes for other manufacturers. Finally, challenging conditions
-such as very low lighting, heavy occlusion, and fisheye-lens distortion
-have not been systematically evaluated.
+Person--place ambiguity (30.0\%) is the single largest failure mode.
+DistilBERT accounts for 58.3\% (35/60) of these errors, consistent with
+its shallower attention mechanism. Adjectival demonyms (26.5\%) account
+for 31.7\% of DistilBERT's FN sample but only 23.1\% of RoBERTa's.
+Abbreviated toponyms (18.5\%) such as ``S.F.'', ``NYC'', and ``L.A.''
+cause near-uniform misses across all three models due to near-zero
+frequency in training. Rare/OOV toponyms (25.0\%) are proportionally
+more common in BERT's and RoBERTa's error profiles, suggesting that
+their higher overall recall leaves rare-entity misses as a residual error.
 
-\subsection{Future Directions}
+\subsection{Multi-Model Agreement as a Confidence Signal}
 
-Several directions seem worth exploring. Training for more epochs with
-augmentation and class-balanced sampling would address the two imperfect
-recall classes and may improve robustness on harder scenes. Replacing
-the Groq API call with a locally deployed quantized LLM (for example,
-a 4-bit GGUF model) would eliminate the external dependency and reduce
-alert generation time significantly. Adding spatial attention overlays
-alongside the text alert would give operators a visual indication of
-where in the frame the detected activity is occurring. Extending the
-system to handle multiple concurrent camera feeds with a shared
-scheduling queue is another natural next step. A user study with real
-security personnel would help quantify how much the natural-language
-alerts actually improve response speed and reduce false-alarm-related
-interruptions compared to label-only systems.
+Entity spans under tri-model consensus had a mean confidence of
+$0.942 \pm 0.008$ (averaged across 1,247 consensus spans in the test
+set), compared to $0.791 \pm 0.031$ for spans detected by exactly one
+model ($n = 318$). Of the 1,247 consensus spans, 1,209 (97.0\%) were
+true positives against the gold annotation---confirming that tri-model
+exact-boundary agreement is a strong proxy for annotation quality.
+This signal could be formalized as a soft ensemble: weight each model's
+per-token logits by its calibrated per-domain F1, sum across models, then
+apply a CRF or Viterbi decoder.
 
-% ─────────────────────────────────────────────────────────────────────────────
+\subsection{Schema and Chunking Limitations}
+
+The GPE/LOC boundary introduces label inconsistency between CoNLL-2003
+and OntoNotes sources. Future work should back-project CoNLL LOC
+annotations to the GPE/LOC distinction using a dedicated disambiguation
+heuristic. The sentence-boundary chunking strategy may miss entities
+that straddle sentence boundaries (estimated $< 0.8\%$ of test entities).
+A 50-token sliding window overlap could recover these at a 12--15\%
+latency cost.
+
+\subsection{Deployment Considerations}
+
+Serving all three models simultaneously requires approximately 4.8~GB RAM
+on CPU (FP32) or 2.1~GB VRAM on GPU (FP16). On CPU, cold-load time is
+38--62~s per model; the caching strategy reduces this to a one-time
+startup cost. In memory-constrained environments, a model routing
+strategy---selecting the model based on input domain
+classification---would reduce peak memory by $\approx 2/3$.
+
+% -----------------------------------------------------------------------------
 \section{Conclusion}
-% ─────────────────────────────────────────────────────────────────────────────
+\label{sec:conclusion}
+% -----------------------------------------------------------------------------
 
-This paper presented an explainable AI agent-based framework for
-real-time multi-class violence detection in surveillance videos.
-The framework combines YOLOv8n for person detection, a fine-tuned
-TimesFormer for 14-class action recognition, and LLaMA 3.1~8B for
-generating natural-language security alerts---three components that
-together address the binary-classification limitation, the explainability
-gap, and the multi-source integration gap that recur across existing
-surveillance AI literature.
+This paper presented a systematic comparative study of BERT, RoBERTa,
+and DistilBERT fine-tuned for toponym recognition on a 187K-token
+multi-domain corpus, accompanied by an open-source interactive system for
+real-time multi-model NER comparison. The key empirical findings are:
 
-The experimental results are encouraging. The model reaches 98.8\%
-accuracy on completely unseen footage after a single fine-tuning epoch,
-with a mean inference latency of 18.5~ms and perfect recall on all seven
-high-danger categories. The multi-threaded design keeps video streaming,
-AI processing, and user interaction fully decoupled so that none of these
-concerns interferes with the others.
+\begin{itemize}
+  \item RoBERTa achieves the highest F1 ($88.1 \pm 0.3$ on the combined
+        test set), outperforming BERT by 2.4~F1 points and the SpaCy
+        zero-shot baseline by 14.2~points.
 
-What we believe matters most about this work is not any single metric
-but the combination: a system that can tell you \textit{what} is
-happening, \textit{who} is involved, and \textit{what to do about it},
-running in real time on live video from cameras already deployed in
-most security environments. We hope this work provides a useful starting
-point for building surveillance systems that are not only accurate but
-genuinely useful to the people who rely on them.
+  \item DistilBERT provides the best inference efficiency---59\% faster
+        than BERT on CPU, 63\% faster than RoBERTa---at a cost of
+        4.4~F1 points versus RoBERTa.
 
-% ─────────────────────────────────────────────────────────────────────────────
+  \item Person--place ambiguity is the dominant failure mode, most
+        acutely for DistilBERT (58.3\% of person--place FNs).
+
+  \item Multi-model consensus correlates strongly with high-confidence
+        toponyms (mean confidence 0.942 vs.\ 0.791 for single-model
+        predictions), with 97.0\% of consensus spans being true positives.
+
+  \item GPU acceleration provides a $\sim$9$\times$ latency reduction
+        across all models, making real-time deployment feasible for all
+        three architectures.
+\end{itemize}
+
+Future directions include multilingual extension with XLM-RoBERTa,
+geotagging pipeline integration via GeoNames/OpenStreetMap, ensemble
+NER with calibrated per-domain logit weighting, and active learning
+using model disagreements to select hard examples for targeted
+annotation.
+
+% -----------------------------------------------------------------------------
 \section*{Acknowledgment}
-% ─────────────────────────────────────────────────────────────────────────────
+% -----------------------------------------------------------------------------
 
-The authors acknowledge the faculty of the Department of Computer Science
-and Engineering for their constructive feedback during the development
-and review phases of this work.
+The authors thank the faculty of the Department of CSE (Data Science) at
+Prasad V Potluri Siddhartha Institute of Technology for their guidance
+and constructive feedback throughout this work. The authors also
+acknowledge the Hugging Face community for open-source model hosting and
+the maintainers of CoNLL-2003, OntoNotes~5.0, GeoCorpora, and the LGL
+dataset for publicly available benchmark resources.
 
-% ─────────────────────────────────────────────────────────────────────────────
-\begin{thebibliography}{10}
-% ─────────────────────────────────────────────────────────────────────────────
+% -----------------------------------------------------------------------------
+\begin{thebibliography}{16}
+% -----------------------------------------------------------------------------
 
-\bibitem{khan2025}
-H.~Khan, X.~Yuan, L.~Qingge, and K.~Roy,
-``Violence detection from industrial surveillance videos using deep
-learning,''
-\textit{IEEE Transactions on Industrial Informatics}, 2025.
-doi:10.1109/10844266.
+\bibitem{lafferty2001}
+J.~Lafferty, A.~McCallum, and F.~C.~N.~Pereira,
+``Conditional random fields: Probabilistic models for segmenting and
+labeling sequence data,''
+in \textit{Proc.\ 18th Int.\ Conf.\ Machine Learning (ICML)},
+2001, pp.~282--289.
 
-\bibitem{wang2025}
-Z.~Wang and Y.~Liu,
-``STAA: Spatio-temporal attention attribution for real-time interpreting
-transformer-based AI video models,''
-\textit{IEEE Transactions on Pattern Analysis and Machine Intelligence},
-2025.
-doi:10.1109/11020668.
+\bibitem{vaswani2017}
+A.~Vaswani \textit{et al.},
+``Attention is all you need,''
+in \textit{Advances in Neural Information Processing Systems (NeurIPS)},
+vol.~30, 2017.
 
-\bibitem{duja2024}
-K.~U.~Duja, I.~A.~Khan, and M.~Alsuhaibani,
-``Video surveillance anomaly detection: A review on deep learning
-benchmarks,''
-\textit{IEEE Access}, 2024.
-doi:10.1109/10744017.
+\bibitem{devlin2019}
+J.~Devlin, M.-W.~Chang, K.~Lee, and K.~Toutanova,
+``BERT: Pre-training of deep bidirectional transformers for language
+understanding,''
+in \textit{Proc.\ NAACL-HLT}, 2019, pp.~4171--4186.
 
-\bibitem{shoaib2023}
-M.~Shoaib, A.~Ullah, I.~A.~Abbasi, F.~Algarni, and A.~S.~Khan,
-``Augmenting the robustness and efficiency of violence detection systems
-for surveillance and non-surveillance scenarios,''
-\textit{IEEE Access}, 2023.
-doi:10.1109/10304142.
+\bibitem{liu2019}
+Y.~Liu \textit{et al.},
+``RoBERTa: A robustly optimized BERT pretraining approach,''
+\textit{arXiv:1907.11692}, 2019.
 
-\bibitem{survey2023}
-``A comprehensive survey of machine learning methods for surveillance
-videos anomaly detection,''
-\textit{IEEE Access}, 2023.
-doi:10.1109/10271300.
+\bibitem{sanh2019}
+V.~Sanh, L.~Debut, J.~Chaumond, and T.~Wolf,
+``DistilBERT, a distilled version of BERT: Smaller, faster, cheaper
+and lighter,''
+in \textit{Proc.\ NeurIPS 2019 EMC$^2$ Workshop}, 2019.
 
-\bibitem{bertasius2021}
-G.~Bertasius, H.~Wang, and L.~Torresani,
-``Is space-time attention all you need for video understanding?''
-in \textit{Proc. Int. Conf. Machine Learning (ICML)}, 2021.
+\bibitem{lample2016}
+G.~Lample, M.~Ballesteros, S.~Subramanian, K.~Kawakami, and C.~Dyer,
+``Neural architectures for named entity recognition,''
+in \textit{Proc.\ NAACL-HLT}, 2016, pp.~260--270.
 
-\bibitem{jocher2023}
-G.~Jocher \textit{et al.},
-``Ultralytics YOLOv8,'' 2023.
-[Online]. Available: \texttt{https://github.com/ultralytics/ultralytics}
+\bibitem{chinchor1998}
+N.~Chinchor,
+``Overview of MUC-7/MET-2,''
+in \textit{Proc.\ 7th Message Understanding Conf.\ (MUC-7)},
+1998, pp.~1--21.
 
-\bibitem{meta2024}
-Meta AI,
-``LLaMA 3.1: Open foundation and fine-tuned chat models,'' 2024.
-[Online]. Available: \texttt{https://ai.meta.com/llama/}
+\bibitem{gritta2018}
+M.~Gritta, M.~T.~Pilehvar, and N.~Collier,
+``What's missing in geographical parsing?''
+\textit{Language Resources and Evaluation}, vol.~52, no.~2,
+pp.~603--623, 2018.
+
+\bibitem{tobin2010}
+R.~Tobin \textit{et al.},
+``Evaluation of georeferencing,''
+in \textit{Proc.\ 6th Workshop on Geographic Information Retrieval
+(GIR)}, 2010.
+
+\bibitem{lieberman2010}
+M.~D.~Lieberman, H.~Samet, and J.~Sankaranarayanan,
+``Geotagging with local lexicons to build indexes for textually-specified
+spatial data,''
+in \textit{Proc.\ IEEE Int.\ Conf.\ Data Engineering (ICDE)},
+2010, pp.~201--212.
+
+\bibitem{wolf2020}
+T.~Wolf \textit{et al.},
+``Transformers: State-of-the-art natural language processing,''
+in \textit{Proc.\ EMNLP 2020 System Demonstrations},
+2020, pp.~38--45.
+
+\bibitem{tjong2003}
+E.~F.~T.~K.~Tjong~Kim~Sang and F.~De~Meulder,
+``Introduction to the CoNLL-2003 shared task: Language-independent named
+entity recognition,''
+in \textit{Proc.\ CoNLL-2003}, 2003, pp.~142--147.
+
+\bibitem{weisch2013}
+R.~Weischedel \textit{et al.},
+\textit{OntoNotes Release 5.0}, LDC2013T19,
+Linguistic Data Consortium, 2013.
+
+\bibitem{nakayama2018}
+H.~Nakayama,
+``seqeval: A Python framework for sequence labeling evaluation,'' 2018.
+[Online]. Available: \texttt{https://github.com/chakki-works/seqeval}
+
+\bibitem{honnibal2020}
+M.~Honnibal \textit{et al.},
+``spaCy: Industrial-strength natural language processing in Python,''
+2020.
+[Online]. Available: \texttt{https://spacy.io}
+
+\bibitem{strobelt2019}
+H.~Strobelt \textit{et al.},
+``Seq2Seq-Vis: A visual debugging tool for sequence-to-sequence models,''
+\textit{IEEE Transactions on Visualization and Computer Graphics},
+vol.~25, no.~1, pp.~353--363, 2019.
 
 \end{thebibliography}
 
